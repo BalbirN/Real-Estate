@@ -1,0 +1,6 @@
+{
+  "name": "Aaroh Estates",
+  "description": "Verified real estate discovery platform, operational CRM, and channel partner portal for Uttarakhand and Delhi NCR.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
