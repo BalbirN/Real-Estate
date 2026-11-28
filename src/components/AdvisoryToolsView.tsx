@@ -60,18 +60,18 @@ export const MARKET_INSIGHTS: MarketInsightArticle[] = [
     category: 'Investment Intelligence',
     market: 'Delhi NCR',
     readTime: '5 min read',
-    title: 'Delhi NCR Yield & Capital Growth: Dwarka Exp., Golf Course Ext. & Noida',
+    title: 'Delhi NCR Capital Growth: Dwarka Exp., Golf Course Ext. & Noida',
     summary:
-      'Comparing residential absorption, Grade-A commercial lease yields, and RERA delivery track records across North India’s top expressway corridors.',
+      'Comparing residential absorption, Grade-A commercial ownership, and RERA delivery track records across North India’s top expressway corridors.',
     keyTakeaways: [
-      'Pre-leased Grade-A office and corner retail assets on Noida Expressway typically deliver 7.5%–8.8% gross annual yields.',
+      'Grade-A commercial suites and corner high-street retail on Noida Expressway offer institutional-grade freehold ownership.',
       'Dwarka Expressway and Golf Course Extension Road remain primary end-user luxury magnets with strong resale liquidity.',
       'Always verify state-specific RERA registration (HRERA / UPRERA / Delhi RERA) and occupancy certificate (OC) status.',
     ],
     sections: [
       {
-        heading: '1. Residential End-User vs. Yield Assets',
-        body: 'Luxury 3 & 4 BHK residences along Golf Course Extension Road and Dwarka Expressway optimize capital appreciation and family livability, while pre-leased commercial suites along Noida–Greater Noida Expressway target steady monthly lease cash flows with multi-year lock-in clauses.',
+        heading: '1. Residential End-User vs. Commercial Ownership',
+        body: 'Luxury 3 & 4 BHK residences along Golf Course Extension Road and Dwarka Expressway optimize capital appreciation and family livability, while freehold commercial suites along Noida–Greater Noida Expressway offer long-term commercial ownership in high-growth business corridors.',
       },
       {
         heading: '2. Multi-State RERA Verification',
@@ -353,7 +353,7 @@ export function AdvisoryToolsView({
             Financial calculators, NRI advisory, and end-to-end transaction support.
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Evaluate monthly home loan commitments, compare regional stamp duty and gross rental yields, and book dedicated mortgage, NRI, or RERA due-diligence consultations across Uttarakhand and Delhi NCR.
+            Evaluate monthly home loan commitments, compare regional stamp duty and all-in purchase costs, and book dedicated mortgage, NRI, or RERA due-diligence consultations across Uttarakhand and Delhi NCR.
           </p>
         </div>
 
@@ -396,7 +396,7 @@ export function AdvisoryToolsView({
         })}
       </section>
 
-      {/* Interactive EMI, Stamp Duty & Rental Yield Calculator */}
+      {/* Interactive EMI & Stamp Duty Acquisition Cost Calculator */}
       <EmiAndYieldCalculator
         onRequestLoanAssistance={(summary) => prefillConsultation('Home Loan Assistance', summary)}
       />
@@ -414,7 +414,7 @@ export function AdvisoryToolsView({
               Micro-market intelligence before you commit capital
             </h2>
             <p className="text-sm text-slate-600">
-              Practical checklists covering Uttarakhand hill land-use regulations, NCR expressway rental yields, and NRI acquisition workflows.
+              Practical checklists covering Uttarakhand hill land-use regulations, NCR expressway capital growth, and NRI acquisition workflows.
             </p>
           </div>
 
@@ -638,7 +638,7 @@ export function AdvisoryToolsView({
                   className="mt-0.5 w-4 h-4 accent-[#0F4C3A] shrink-0"
                 />
                 <span>
-                  I consent to Aaroh Estates contacting me via my selected channel to respond to this advisory consultation request (DPDP notice <span className="font-mono">privacy-2026-01</span>). *
+                  I consent to Aaranya Realty contacting me via my selected channel to respond to this advisory consultation request (DPDP notice <span className="font-mono">privacy-2026-01</span>). *
                 </span>
               </label>
 

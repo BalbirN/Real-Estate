@@ -121,7 +121,6 @@ function PropertyAdvancedMarker({
           }`}
         >
           {priceLabel}
-          {!property.priceOnRequest && property.transactionType !== 'buy' ? '/m' : ''}
         </div>
         <div
           className={`w-2 h-2 rotate-45 -mt-1 border-r border-b ${
@@ -451,13 +450,6 @@ export function PropertySearchMap({
                           selectedProperty.priceAmount,
                           selectedProperty.priceOnRequest
                         )}
-                        {!selectedProperty.priceOnRequest &&
-                          selectedProperty.transactionType !== 'buy' && (
-                            <span className="text-xs font-sans font-normal text-slate-500">
-                              {' '}
-                              / mo
-                            </span>
-                          )}
                       </div>
                       <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">
                         {selectedProperty.bedrooms ? `${selectedProperty.bedrooms} BHK · ` : ''}
@@ -592,7 +584,6 @@ export function PropertySearchMap({
                       </div>
                       <div className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
                         {formatINR(prop.priceAmount, prop.priceOnRequest)}
-                        {!prop.priceOnRequest && prop.transactionType !== 'buy' ? ' / mo' : ''}
                         <span className="font-sans font-normal text-slate-500">
                           {' · '}
                           {prop.areaValue.toLocaleString('en-IN')} {prop.areaUnit}

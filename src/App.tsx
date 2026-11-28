@@ -3,7 +3,8 @@ import { AuthModal } from './components/AuthModal';
 import { CrmWorkspace } from './components/CrmWorkspace';
 import { Navbar, type AppSection } from './components/Navbar';
 import { PartnerPortal } from './components/PartnerPortal';
-import { PublicWebsite, type SearchFilters } from './components/PublicWebsite';
+import type { PortfolioStage } from './components/PortfolioShowcase';
+import { DEFAULT_FILTERS, PublicWebsite, type SearchFilters } from './components/PublicWebsite';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 function readInitialRoute(): {
@@ -32,7 +33,9 @@ function readInitialRoute(): {
   if (path === '/search') return { section: 'search', slug: null, filters };
   if (path === '/locations') return { section: 'locations', slug: null, filters };
   if (path === '/advisory') return { section: 'advisory', slug: null, filters };
-  if (path === '/partner-apply') return { section: 'partner-apply', slug: null, filters };
+  if (path === '/partner-portal' || path === '/partner-apply') {
+    return { section: 'partner-portal', slug: null, filters };
+  }
   if (path === '/about') return { section: 'about', slug: null, filters };
   return { section: 'home', slug: null, filters };
 }
@@ -59,6 +62,7 @@ function AppShell() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(initial.slug);
   const [filters, setFilters] = useState<SearchFilters>(initial.filters);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [portfolioFocusTab, setPortfolioFocusTab] = useState<PortfolioStage | null>(null);
 
   const navigate = useCallback((next: AppSection) => {
     setSection(next);
@@ -119,18 +123,34 @@ function AppShell() {
     [navigate]
   );
 
-  // If user signs out while on protected workspace, return cleanly to home
+  // If user signs out while on protected CRM workspace, return cleanly to home
   useEffect(() => {
-    if (!user && (section === 'crm' || section === 'partner-portal')) {
+    if (!user && section === 'crm') {
       setSection('home');
     }
   }, [user, section]);
 
+  const handleOpenPortfolioStage = useCallback((stage: PortfolioStage) => {
+    setPortfolioFocusTab(stage);
+    setSection('home');
+    window.history.pushState({}, '', '/');
+    window.setTimeout(() => {
+      const el = document.getElementById('portfolio-showcase');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 80);
+  }, []);
+
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-[#FAF9F6] text-[#171916]">
       <Navbar
         activeSection={section}
         onNavigate={navigate}
+        onFilterNavigate={(partial) =>
+          handleUpdateFilters({ ...DEFAULT_FILTERS, ...partial }, true)
+        }
+        onOpenPortfolioStage={handleOpenPortfolioStage}
         onOpenAuth={() => setAuthModalOpen(true)}
       />
 
@@ -143,6 +163,7 @@ function AppShell() {
           section={section}
           selectedSlug={selectedSlug}
           filters={filters}
+          portfolioFocusTab={portfolioFocusTab}
           onUpdateFilters={handleUpdateFilters}
           onNavigate={navigate}
           onSelectProperty={handleSelectProperty}

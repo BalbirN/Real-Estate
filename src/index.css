@@ -1,23 +1,31 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Fraunces", Georgia, serif;
+  --font-display: "Cormorant Garamond", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-pine: #0F4C3A;
-  --color-pine-dark: #0B3B2D;
-  --color-stone-canvas: #F8FAFC;
+  --color-pine: #0F3D2E;
+  --color-pine-dark: #0A2E22;
+  --color-brass: #9A7B4F;
+  --color-brass-light: #C7A977;
+  --color-alabaster: #FAF9F6;
+  --color-limestone: #F4F1EA;
+  --color-obsidian: #141513;
+  --color-stone-canvas: #FAF9F6;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
+    background-color: #FAF9F6;
+    color: #171916;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, .font-display {
     font-family: var(--font-display);
+    letter-spacing: -0.015em;
   }
 
   .tabular-nums {
@@ -39,3 +47,89 @@
 .headline-balance {
   text-wrap: balance;
 }
+
+/* Cinematic Aerial Drone Camera Flight Paths (compositor-only transform & opacity) */
+@keyframes drone-flight-terrace {
+  0% {
+    transform: perspective(1600px) translate3d(2.2%, 1.2%, 0) scale(1.07) rotateX(0.8deg) rotateY(-1.6deg) rotateZ(-0.35deg);
+  }
+  50% {
+    transform: perspective(1600px) translate3d(0%, -0.4%, 0) scale(1.13) rotateX(-0.2deg) rotateY(0.1deg) rotateZ(0.12deg);
+  }
+  100% {
+    transform: perspective(1600px) translate3d(-2.2%, -1.2%, 0) scale(1.17) rotateX(-0.9deg) rotateY(1.5deg) rotateZ(0.35deg);
+  }
+}
+
+@keyframes drone-flight-orbit {
+  0% {
+    transform: perspective(1600px) translate3d(-2.2%, 1.5%, 0) scale(1.16) rotateX(1.1deg) rotateY(1.6deg) rotateZ(0.35deg);
+  }
+  50% {
+    transform: perspective(1600px) translate3d(0.2%, -0.2%, 0) scale(1.11) rotateX(0.1deg) rotateY(-0.1deg) rotateZ(-0.1deg);
+  }
+  100% {
+    transform: perspective(1600px) translate3d(2.2%, -1.4%, 0) scale(1.06) rotateX(-1.0deg) rotateY(-1.5deg) rotateZ(-0.35deg);
+  }
+}
+
+@keyframes drone-flight-aerial {
+  0% {
+    transform: perspective(1600px) translate3d(2.0%, -1.2%, 0) scale(1.17) rotateX(-1.0deg) rotateY(-1.4deg) rotateZ(0.4deg);
+  }
+  50% {
+    transform: perspective(1600px) translate3d(-0.2%, 0.3%, 0) scale(1.11) rotateX(0.2deg) rotateY(0.2deg) rotateZ(0deg);
+  }
+  100% {
+    transform: perspective(1600px) translate3d(-2.0%, 1.4%, 0) scale(1.06) rotateX(1.0deg) rotateY(1.4deg) rotateZ(-0.4deg);
+  }
+}
+
+@keyframes drone-sun-haze {
+  0% {
+    transform: translate3d(-3%, -1%, 0) scale(1.04);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(3%, 1.5%, 0) scale(1.08);
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate3d(-3%, -1%, 0) scale(1.04);
+    opacity: 0.28;
+  }
+}
+
+@keyframes drone-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.drone-motion-terrace {
+  animation: drone-flight-terrace 13s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.drone-motion-orbit {
+  animation: drone-flight-orbit 13s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.drone-motion-aerial {
+  animation: drone-flight-aerial 13s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.drone-haze-drift {
+  animation: drone-sun-haze 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.drone-paused {
+  animation-play-state: paused !important;
+}
+

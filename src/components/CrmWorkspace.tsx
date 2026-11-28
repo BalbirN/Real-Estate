@@ -280,7 +280,7 @@ export function CrmWorkspace({ onOpenAuth }: { onOpenAuth: () => void }) {
           <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-xs text-slate-500">
-                Aaroh Estates CRM / {navTabs.find((t) => t.id === tab)?.label}
+                Aaranya Realty CRM / {navTabs.find((t) => t.id === tab)?.label}
               </div>
               <h1 className="font-display text-xl font-semibold text-slate-900">
                 {navTabs.find((t) => t.id === tab)?.label}
@@ -861,7 +861,7 @@ function LeadDetailDrawer({
   const [callNotes, setCallNotes] = useState('');
 
   const [waTemplate, setWaTemplate] = useState('callback_followup_v1');
-  const [waBody, setWaBody] = useState('Namaste, following up on your property enquiry with Aaroh Estates. Would you like to schedule a site visit this week?');
+  const [waBody, setWaBody] = useState('Namaste, following up on your property enquiry with Aaranya Realty. Would you like to schedule a site visit this week?');
 
   const [visitDate, setVisitDate] = useState('');
   const [visitMeetingPoint, setVisitMeetingPoint] = useState('');
@@ -1735,7 +1735,6 @@ function InventoryTab({
                           <option value="available">Available</option>
                           <option value="under_offer">Under Offer</option>
                           <option value="sold">Sold</option>
-                          <option value="leased">Leased</option>
                           <option value="unavailable">Unavailable</option>
                         </select>
                       </>
@@ -1918,7 +1917,7 @@ function ReportsTab({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'aaroh-estates-leads.csv';
+      a.download = 'aaranya-realty-leads.csv';
       document.body.appendChild(a);
       a.click();
       a.remove();

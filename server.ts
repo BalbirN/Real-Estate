@@ -795,6 +795,89 @@ async function startServer() {
     );
   });
 
+  // ======================== PUBLIC LAUNCH BRIEFING NEWSLETTER ========================
+  api.post('/public/newsletter', rateLimitPublic(20), (req, res) => {
+    const areq = req as AuthedRequest;
+    const { email, regionInterest = 'All', noticeVersion = 'privacy-2026-01' } = req.body || {};
+
+    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const emailValid =
+      normalizedEmail.length > 4 &&
+      normalizedEmail.length <= 254 &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizedEmail);
+
+    if (!emailValid) {
+      return sendError(res, areq.requestId, 400, 'VALIDATION_ERROR', 'Please enter a valid email address.', [
+        { name: 'email', reason: 'Enter a valid email address' },
+      ]);
+    }
+
+    const validRegion: 'All' | MarketRegion =
+      regionInterest === 'Uttarakhand' || regionInterest === 'Delhi NCR' ? regionInterest : 'All';
+
+    const store = getStore();
+    if (!Array.isArray(store.newsletterSubscriptions)) {
+      store.newsletterSubscriptions = [];
+    }
+
+    const existing = store.newsletterSubscriptions.find((s) => s.email === normalizedEmail);
+    const nowIso = new Date().toISOString();
+
+    if (existing) {
+      existing.regionInterest = validRegion;
+      saveStore(store);
+      return sendOk(res, areq.requestId, {
+        email: existing.email,
+        regionInterest: existing.regionInterest,
+        alreadySubscribed: true,
+        noticeVersion: existing.noticeVersion,
+      });
+    }
+
+    const subscriptionId = makeId('nws');
+    store.newsletterSubscriptions.unshift({
+      id: subscriptionId,
+      email: normalizedEmail,
+      regionInterest: validRegion,
+      noticeVersion: String(noticeVersion || 'privacy-2026-01'),
+      subscribedAt: nowIso,
+    });
+
+    store.consents.push({
+      id: makeId('cns'),
+      contactId: subscriptionId,
+      purpose: 'new_project_launch_briefings',
+      channels: ['email'],
+      marketingOptIn: true,
+      consentStatus: 'granted',
+      noticeVersion: String(noticeVersion || 'privacy-2026-01'),
+      source: 'footer_newsletter',
+      capturedAt: nowIso,
+    });
+
+    addAudit(
+      { id: 'public_subscriber', fullName: normalizedEmail, role: 'PUBLIC' },
+      'PUBLIC_NEWSLETTER_SUBSCRIBED',
+      'newsletter',
+      subscriptionId,
+      `Subscribed ${normalizedEmail} to private launch briefings (${validRegion}).`
+    );
+
+    saveStore(store);
+
+    return sendOk(
+      res,
+      areq.requestId,
+      {
+        email: normalizedEmail,
+        regionInterest: validRegion,
+        alreadySubscribed: false,
+        noticeVersion: String(noticeVersion || 'privacy-2026-01'),
+      },
+      201
+    );
+  });
+
   // ======================== PUBLIC PARTNER APPLICATION ========================
   api.post('/partners/applications', rateLimitPublic(10), (req, res) => {
     const areq = req as AuthedRequest;
@@ -810,22 +893,63 @@ async function startServer() {
       gstin,
       reraRegistrationNo,
       reraAuthority,
+      officeAddress,
+      experienceBand,
+      focusCategories,
+      website,
+      declarationsAccepted,
     } = req.body || {};
 
     const phoneCheck = normalizeIndianMobile(String(mobile || ''));
-    if (!legalName || !primaryContact || !email || !phoneCheck.valid || !reraRegistrationNo) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const panStr = String(pan || '').trim().toUpperCase();
+    const validCities = Array.isArray(serviceCities)
+      ? serviceCities.map((c) => String(c).trim()).filter(Boolean)
+      : [];
+
+    if (!legalName || !primaryContact || !cleanEmail || !cleanEmail.includes('@') || !phoneCheck.valid || !reraRegistrationNo) {
       return sendError(
         res,
         areq.requestId,
         400,
         'VALIDATION_ERROR',
-        'Legal business name, primary contact, email, valid Indian mobile, and RERA registration number are required.'
+        'Legal business name, primary contact, valid email, valid Indian mobile, and RERA registration number are required.'
+      );
+    }
+
+    if (panStr.length < 10) {
+      return sendError(
+        res,
+        areq.requestId,
+        400,
+        'VALIDATION_ERROR',
+        'A valid 10-character PAN is required to complete channel partner registration.'
+      );
+    }
+
+    if (validCities.length === 0) {
+      return sendError(
+        res,
+        areq.requestId,
+        400,
+        'VALIDATION_ERROR',
+        'Select at least one service city across Uttarakhand or Delhi NCR.'
+      );
+    }
+
+    if (declarationsAccepted !== true) {
+      return sendError(
+        res,
+        areq.requestId,
+        400,
+        'VALIDATION_ERROR',
+        'You must confirm all mandatory RERA, verification, and DPDP compliance declarations before registering.'
       );
     }
 
     const store = getStore();
-    const panStr = String(pan || 'PENDING0000').trim().toUpperCase();
-    const panMasked = panStr.length >= 6 ? `${panStr.slice(0, 5)}••••${panStr.slice(-1)}` : '••••••';
+    const panMasked = `${panStr.slice(0, 5)}••••${panStr.slice(-1)}`;
+    const nowIso = new Date().toISOString();
 
     const newPartner = {
       id: makeId('prt'),
@@ -835,17 +959,24 @@ async function startServer() {
         ? partnerType
         : 'Brokerage') as 'Brokerage' | 'Independent Consultant' | 'Channel Agency',
       primaryContact: String(primaryContact).trim(),
-      email: String(email).trim().toLowerCase(),
+      email: cleanEmail,
       mobile: phoneCheck.normalized,
-      serviceCities: Array.isArray(serviceCities) && serviceCities.length > 0 ? serviceCities.map(String) : ['Dehradun'],
+      serviceCities: validCities,
       panMasked,
       gstin: gstin ? String(gstin).trim().toUpperCase() : undefined,
       reraRegistrationNo: String(reraRegistrationNo).trim(),
       reraAuthority: String(reraAuthority || 'Uttarakhand RERA (UKRERA)').trim(),
+      officeAddress: officeAddress ? String(officeAddress).trim() : undefined,
+      experienceBand: experienceBand ? String(experienceBand).trim() : undefined,
+      focusCategories: Array.isArray(focusCategories)
+        ? focusCategories.map((c) => String(c).trim()).filter(Boolean)
+        : undefined,
+      website: website ? String(website).trim() : undefined,
+      declarationsAcceptedAt: nowIso,
       agreementStatus: 'pending' as const,
       status: 'pending_approval' as const,
       commissionRatePct: 2.0,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
     };
 
     store.partners.unshift(newPartner);
@@ -854,7 +985,7 @@ async function startServer() {
       'PARTNER_APPLICATION_SUBMITTED',
       'partner',
       newPartner.id,
-      `Submitted channel partner application for ${newPartner.legalName} (${newPartner.reraRegistrationNo}).`
+      `Submitted channel partner registration form for ${newPartner.legalName} (${newPartner.reraRegistrationNo}).`
     );
     saveStore(store);
 
@@ -958,9 +1089,7 @@ async function startServer() {
         createdBy: user.id,
         category: body.category as PropertyCategory,
         subtype: String(body.subtype || body.category),
-        transactionType: (['buy', 'rent', 'lease'].includes(body.transactionType)
-          ? body.transactionType
-          : 'buy') as TransactionType,
+        transactionType: 'buy' as TransactionType,
         priceAmount: Math.max(0, Number(body.priceAmount || 0)),
         priceOnRequest: Boolean(body.priceOnRequest),
         negotiable: body.negotiable !== false,
@@ -1165,7 +1294,7 @@ async function startServer() {
       const { availabilityStatus, publicationStatus, reconfirmFreshness } = req.body || {};
       const nowIso = new Date().toISOString();
 
-      if (availabilityStatus && ['available', 'under_offer', 'sold', 'leased', 'unavailable'].includes(availabilityStatus)) {
+      if (availabilityStatus && ['available', 'under_offer', 'sold', 'unavailable'].includes(availabilityStatus)) {
         prop.availabilityStatus = availabilityStatus;
       }
       if (
@@ -2007,7 +2136,7 @@ function canAccessLead(user: AuthSessionUser, lead: Lead): boolean {
     saveStore(store);
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="aaroh-estates-leads.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="aaranya-realty-leads.csv"');
     res.send(csv);
   });
 
@@ -2059,7 +2188,7 @@ function canAccessLead(user: AuthSessionUser, lead: Lead): boolean {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Aaroh Estates server running on http://0.0.0.0:${PORT}`);
+    console.log(`Aaranya Realty server running on http://0.0.0.0:${PORT}`);
   });
 }
 

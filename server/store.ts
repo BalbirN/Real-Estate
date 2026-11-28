@@ -9,6 +9,7 @@ import type {
   DealRecord,
   Lead,
   LeadActivity,
+  NewsletterSubscription,
   OfferRecord,
   Partner,
   Property,
@@ -36,6 +37,7 @@ export interface PlatformStore {
   deals: DealRecord[];
   campaigns: Campaign[];
   auditLogs: AuditLog[];
+  newsletterSubscriptions: NewsletterSubscription[];
   leadSeq: number;
   propertySeq: number;
 }
@@ -451,12 +453,12 @@ function createInitialStore(): PlatformStore {
       ownerPhone: '+919810344520',
       partnerId: 'prt_ncr_prime',
       partnerDisplayName: 'NCR Prime Advisory',
-      commissionTerms: '1 month lease brokerage — 60/40 split with NCR Prime Advisory',
+      commissionTerms: '2.0% Commercial Sale Brokerage — 60/40 split with NCR Prime Advisory',
       createdBy: 'usr_partner_b',
       category: 'Commercial',
       subtype: 'Office',
-      transactionType: 'lease',
-      priceAmount: 357000,
+      transactionType: 'buy',
+      priceAmount: 46500000,
       priceOnRequest: false,
       negotiable: true,
       areaValue: 4200,
@@ -587,17 +589,17 @@ function createInitialStore(): PlatformStore {
     {
       id: 'prop_06',
       propertyCode: 'AE-NCR-1006',
-      slug: 'pre-leased-retail-high-street-sector-150-greater-noida',
-      title: 'Pre-Leased Corner Retail Space — Noida Expressway Corridor',
+      slug: 'high-street-corner-retail-sector-150-greater-noida',
+      title: 'High-Street Corner Retail Space — Noida Expressway Corridor',
       description:
-        'Ground-floor corner retail unit with 24-ft frontage facing the main boulevard in Sector 150 / Greater Noida West corridor. Currently tenanted by a national pharmacy chain; lease agreement documentation available for independent legal review (no guaranteed return implied).',
+        'Ground-floor freehold corner retail unit with 24-ft double-height frontage facing the main boulevard in Sector 150 / Greater Noida West corridor. Full RERA and title documentation available for independent legal review.',
       sourceType: 'company_owned',
-      ownerName: 'Aaroh Estates Commercial Mandate',
+      ownerName: 'Aaranya Realty Commercial Mandate',
       ownerPhone: '+919810011223',
       commissionTerms: '2.0% Standard advisory fee',
       createdBy: 'usr_inv_ops',
       category: 'Investment',
-      subtype: 'Income-Producing Retail',
+      subtype: 'High-Street Retail',
       transactionType: 'buy',
       priceAmount: 21500000,
       priceOnRequest: false,
@@ -620,7 +622,7 @@ function createInitialStore(): PlatformStore {
       publicLocationPrecision: 'exact',
       reraProjectNo: 'UPRERAPRJ662104',
       reraAuthority: 'Uttar Pradesh RERA (UPRERA)',
-      amenities: ['24 ft Double-Height Frontage', 'Active Tenant Lease', 'Visitor Parking', '24x7 Security', 'Power Backup'],
+      amenities: ['24 ft Double-Height Frontage', 'Freehold Commercial Title', 'Visitor Parking', '24x7 Security', 'Power Backup'],
       media: [
         { id: 'm_06', url: IMG_COMMERCIAL, caption: 'Ground-floor retail promenade and glass facade', isCover: true },
       ],
@@ -1213,18 +1215,18 @@ function createInitialStore(): PlatformStore {
       contactDoNotContact: true,
       source: 'google_ads',
       utmSource: 'google',
-      utmCampaign: 'noida_office_lease',
+      utmCampaign: 'noida_office_sale',
       propertyId: 'prop_04',
       propertyTitle: 'Expressway Grade-A Commercial Office Suite (4,200 Sq.Ft)',
       sharedWithPartnerId: 'prt_ncr_prime',
       assignedUserId: 'usr_sales_ncr',
       assignedUserName: 'Kabir Malhotra',
       market: 'Delhi NCR',
-      transactionType: 'lease',
+      transactionType: 'buy',
       category: 'Commercial',
       preferredLocations: ['Noida Expressway'],
-      budgetMin: 300000,
-      budgetMax: 400000,
+      budgetMin: 40000000,
+      budgetMax: 50000000,
       purpose: 'Commercial Operations',
       timeline: '3-6 Months',
       fundingReadiness: 'Undisclosed',
@@ -1511,6 +1513,7 @@ function createInitialStore(): PlatformStore {
     deals,
     campaigns,
     auditLogs,
+    newsletterSubscriptions: [],
     leadSeq: 106,
     propertySeq: 1011,
   };
@@ -1525,7 +1528,44 @@ export function getStore(): PlatformStore {
       const raw = fs.readFileSync(STORE_PATH, 'utf8');
       const parsed = JSON.parse(raw) as PlatformStore;
       if (parsed && Array.isArray(parsed.properties) && Array.isArray(parsed.users)) {
+        if (!Array.isArray(parsed.newsletterSubscriptions)) {
+          parsed.newsletterSubscriptions = [];
+        }
+        let mutated = false;
+        parsed.properties.forEach((p) => {
+          if ((p.transactionType as string) !== 'buy') {
+            p.transactionType = 'buy';
+            if (p.id === 'prop_04' && p.priceAmount < 1000000) {
+              p.priceAmount = 46500000;
+              p.commissionTerms = '2.0% Commercial Sale Brokerage — 60/40 split with NCR Prime Advisory';
+            }
+            mutated = true;
+          }
+          if ((p.availabilityStatus as string) === 'leased') {
+            p.availabilityStatus = 'sold';
+            mutated = true;
+          }
+          if (p.id === 'prop_06' && p.title.toLowerCase().includes('pre-leased')) {
+            p.title = 'High-Street Corner Retail Space — Noida Expressway Corridor';
+            p.description =
+              'Ground-floor freehold corner retail unit with 24-ft double-height frontage facing the main boulevard in Sector 150 / Greater Noida West corridor. Full RERA and title documentation available for independent legal review.';
+            p.subtype = 'High-Street Retail';
+            p.amenities = p.amenities.map((a) => (a === 'Active Tenant Lease' ? 'Freehold Commercial Title' : a));
+            mutated = true;
+          }
+        });
+        if (Array.isArray(parsed.leads)) {
+          parsed.leads.forEach((l) => {
+            if ((l.transactionType as string) !== 'buy') {
+              l.transactionType = 'buy';
+              mutated = true;
+            }
+          });
+        }
         cachedStore = parsed;
+        if (mutated) {
+          saveStore(cachedStore);
+        }
         return cachedStore;
       }
     }

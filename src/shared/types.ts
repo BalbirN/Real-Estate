@@ -16,7 +16,7 @@ export type PropertyCategory =
   | 'Hospitality'
   | 'Investment';
 
-export type TransactionType = 'buy' | 'rent' | 'lease';
+export type TransactionType = 'buy';
 
 export type SourceType =
   | 'company_owned'
@@ -44,7 +44,6 @@ export type AvailabilityStatus =
   | 'available'
   | 'under_offer'
   | 'sold'
-  | 'leased'
   | 'unavailable';
 
 export type LeadStatus =
@@ -104,6 +103,11 @@ export interface Partner {
   agreementStatus: 'pending' | 'signed' | 'expired';
   status: 'pending_approval' | 'approved' | 'suspended';
   commissionRatePct: number;
+  officeAddress?: string;
+  experienceBand?: string;
+  focusCategories?: string[];
+  website?: string;
+  declarationsAcceptedAt?: string;
   createdAt: string;
 }
 
@@ -173,7 +177,7 @@ export interface Property {
   furnishing: 'Unfurnished' | 'Semi-Furnished' | 'Fully Furnished' | 'Not Applicable';
   possessionStatus: 'Ready to Move' | 'Under Construction' | 'New Launch' | 'Immediate Possession';
   landUseStatus?: string;
-  hospitalityStatus?: 'Operational' | 'Lease' | 'Sale';
+  hospitalityStatus?: 'Operational' | 'Sale';
   addressLine: string;
   locality: string;
   city: string;
@@ -188,6 +192,7 @@ export interface Property {
   reraAuthority?: string;
   amenities: string[];
   media: PropertyMedia[];
+  virtualTourUrl?: string;
   documents: PropertyDocument[];
   checklist: PropertyChecklist;
   verificationStatus: VerificationStatus;
@@ -438,3 +443,12 @@ export interface ReportsSummary {
   campaigns: (Campaign & { leadsCount: number; qualifiedCount: number })[];
   monthlyMarketingCeiling: number;
 }
+
+export interface NewsletterSubscription {
+  id: string;
+  email: string;
+  regionInterest: 'All' | MarketRegion;
+  noticeVersion: string;
+  subscribedAt: string;
+}
+

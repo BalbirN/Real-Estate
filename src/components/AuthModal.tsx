@@ -135,19 +135,26 @@ export function AuthModal({ open, onClose, onSignedIn }: AuthModalProps) {
       aria-labelledby="auth-modal-title"
     >
       <div className="w-full max-w-lg bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden my-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
-          <h2 id="auth-modal-title" className="font-display text-xl font-semibold text-slate-900">
-            {user
-              ? 'Workspace Session & Role Access'
-              : !configured
-                ? 'Initialize Workspace Access'
-                : 'Sign In to CRM or Partner Portal'}
-          </h2>
+        <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-[#E7E4DC] bg-[#FAF9F6]">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/assets/aistudio/Aaranya_Realty_Mountain_Emblem_a5081884.png"
+              alt="Aaranya Realty"
+              className="h-10 w-auto object-contain mix-blend-multiply shrink-0"
+            />
+            <h2 id="auth-modal-title" className="font-display text-xl font-medium text-[#171916] truncate">
+              {user
+                ? 'Workspace Session & Role Access'
+                : !configured
+                  ? 'Initialize Workspace Access'
+                  : 'Sign In to CRM or Partner Portal'}
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-sm text-[#64615A] hover:bg-[#F4F1EA] cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>

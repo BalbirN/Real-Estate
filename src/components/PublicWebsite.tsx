@@ -2,16 +2,12 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
-  BookOpen,
   Building2,
-  Calculator,
   Calendar,
   Check,
   CheckCircle2,
   FileText,
   Filter,
-  Globe,
-  Landmark,
   LayoutGrid,
   Lock,
   Map as MapIcon,
@@ -29,18 +25,33 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ApiError, apiRequest } from '../lib/api';
 import { formatINR, formatShortDate } from '../shared/formatters';
 import type { MarketRegion, PropertyCategory, PublicProperty, TransactionType } from '../shared/types';
-import {
-  AdvisoryToolsView,
-  MARKET_INSIGHTS,
-  MarketInsightModal,
-  type MarketInsightArticle,
-} from './AdvisoryToolsView';
+import { AboutFaqSection } from './AboutFaqSection';
+import { AboutTestimonialsSection } from './AboutTestimonialsSection';
+import { AdvisoryToolsView } from './AdvisoryToolsView';
+import { AreaHighlightsSection } from './AreaHighlightsSection';
+import { BreadcrumbNav, type BreadcrumbItem } from './BreadcrumbNav';
 import { EmiAndYieldCalculator } from './FinancialCalculators';
+import { FooterContactUs } from './FooterContactUs';
+import { FooterMessageSection } from './FooterMessageSection';
+import {
+  HeroDroneBackdrop,
+  HeroDroneControls,
+  useHeroDroneCamera,
+} from './HeroDroneBackdrop';
 import type { AppSection } from './Navbar';
+import { PartnerRegistrationHub } from './PartnerRegistrationForm';
+import { PortfolioShowcase, type PortfolioStage } from './PortfolioShowcase';
 import { PropertyCard } from './PropertyCard';
+import { PropertyQuickViewModal, type QuickViewMediaTab } from './PropertyQuickViewModal';
 import { PropertySearchMap } from './PropertySearchMap';
+import { ScenicGalleryShowcase } from './ScenicGalleryShowcase';
 
 const HERO_IMG = '/src/assets/images/hero_dehradun_villa_1795760707404.jpg';
+const IMG_HILL_VILLA = '/src/assets/images/hill_luxury_villa_1795839421624.jpg';
+const IMG_HILL_HOME = '/src/assets/images/scenic_glass_hill_home_1795840185653.jpg';
+const IMG_HILL_LAND = '/src/assets/images/scenic_himalayan_ridge_plot_1795840185487.jpg';
+const IMG_HILL_ESTATE = '/src/assets/images/hill_valley_estate_1795839424731.jpg';
+const IMG_VILLA_POOL = '/src/assets/images/scenic_stone_villa_pool_1795840178681.jpg';
 const IMG_NCR_RES = '/src/assets/images/ncr_luxury_residences_1795760706746.jpg';
 const IMG_PLOTS = '/src/assets/images/rishikesh_land_plots_1795760710298.jpg';
 const IMG_COMMERCIAL = '/src/assets/images/ncr_commercial_hub_1795760709019.jpg';
@@ -88,6 +99,7 @@ interface PublicWebsiteProps {
   section: Exclude<AppSection, 'crm' | 'partner-portal'>;
   selectedSlug: string | null;
   filters: SearchFilters;
+  portfolioFocusTab?: PortfolioStage | null;
   onUpdateFilters: (next: SearchFilters, navigateToSearch?: boolean) => void;
   onNavigate: (section: AppSection) => void;
   onSelectProperty: (slug: string) => void;
@@ -98,6 +110,7 @@ export function PublicWebsite({
   section,
   selectedSlug,
   filters,
+  portfolioFocusTab,
   onUpdateFilters,
   onNavigate,
   onSelectProperty,
@@ -243,13 +256,115 @@ export function PublicWebsite({
     };
   }, [section, selectedSlug]);
 
+  const breadcrumbTrail = useMemo<{ items: BreadcrumbItem[]; trailingMeta?: string }>(() => {
+    if (section === 'home') return { items: [] };
+
+    const homeItem: BreadcrumbItem = {
+      label: 'Home',
+      onClick: () => onNavigate('home'),
+    };
+    const allPropertiesItem: BreadcrumbItem = {
+      label: 'Properties',
+      onClick: () => onUpdateFilters({ ...DEFAULT_FILTERS }, true),
+    };
+
+    if (section === 'property') {
+      if (detailProperty) {
+        return {
+          items: [
+            homeItem,
+            allPropertiesItem,
+            {
+              label: detailProperty.market,
+              onClick: () =>
+                onUpdateFilters({ ...DEFAULT_FILTERS, market: detailProperty.market }, true),
+            },
+            {
+              label: detailProperty.city,
+              onClick: () =>
+                onUpdateFilters(
+                  { ...DEFAULT_FILTERS, market: detailProperty.market, city: detailProperty.city },
+                  true
+                ),
+            },
+            { label: detailProperty.title },
+          ],
+          trailingMeta: detailProperty.propertyCode,
+        };
+      }
+      return {
+        items: [homeItem, allPropertiesItem, { label: 'Property Details' }],
+      };
+    }
+
+    if (section === 'search') {
+      const items: BreadcrumbItem[] = [homeItem];
+      const hasMarket = filters.market !== 'all';
+      const hasCity = filters.city !== 'all';
+      const hasCategory = filters.category !== 'all';
+
+      if (!hasMarket && !hasCity && !hasCategory) {
+        items.push({ label: 'Properties' });
+      } else {
+        items.push(allPropertiesItem);
+        if (hasMarket) {
+          if (hasCity || hasCategory) {
+            items.push({
+              label: filters.market,
+              onClick: () =>
+                onUpdateFilters({ ...DEFAULT_FILTERS, market: filters.market }, false),
+            });
+          } else {
+            items.push({ label: filters.market });
+          }
+        }
+        if (hasCity) {
+          if (hasCategory) {
+            items.push({
+              label: filters.city,
+              onClick: () =>
+                onUpdateFilters(
+                  { ...DEFAULT_FILTERS, market: filters.market, city: filters.city },
+                  false
+                ),
+            });
+          } else {
+            items.push({ label: filters.city });
+          }
+        }
+        if (hasCategory) {
+          items.push({ label: filters.category });
+        }
+      }
+      return { items };
+    }
+
+    if (section === 'locations') {
+      return { items: [homeItem, { label: 'Destinations' }] };
+    }
+    if (section === 'advisory') {
+      return { items: [homeItem, { label: 'Advisory & Tools' }] };
+    }
+    if (section === 'partner-apply') {
+      return { items: [homeItem, { label: 'Channel Partners' }] };
+    }
+    return { items: [homeItem, { label: 'About Aaranya Realty' }] };
+  }, [section, detailProperty, filters.market, filters.city, filters.category, onNavigate, onUpdateFilters]);
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex flex-col bg-white">
+    <div className="min-h-screen flex flex-col bg-[#FAF9F6]">
       <main className="flex-1">
+        {section !== 'home' && (
+          <BreadcrumbNav
+            items={breadcrumbTrail.items}
+            trailingMeta={breadcrumbTrail.trailingMeta}
+          />
+        )}
         {section === 'home' && (
           <HomeView
             properties={properties}
             loading={loadingProps}
+            portfolioFocusTab={portfolioFocusTab}
             onSearch={(partial) => onUpdateFilters({ ...DEFAULT_FILTERS, ...partial }, true)}
             onSelectProperty={onSelectProperty}
             onNavigate={onNavigate}
@@ -307,13 +422,15 @@ export function PublicWebsite({
         )}
 
         {section === 'partner-apply' && (
-          <PartnerApplicationView onOpenAuth={onOpenAuth} />
+          <PartnerRegistrationHub onOpenAuth={onOpenAuth} />
         )}
 
         {section === 'about' && (
           <AboutAndPrivacyView onNavigate={onNavigate} onOpenAuth={onOpenAuth} />
         )}
       </main>
+
+      <FooterMessageSection />
 
       <Footer onNavigate={onNavigate} onOpenAuth={onOpenAuth} />
 
@@ -401,9 +518,20 @@ export function PublicWebsite({
 }
 
 /* ==================== HOME VIEW ==================== */
+function getEnrichedHomeImage(prop: PublicProperty): string | undefined {
+  if (prop.market === 'Uttarakhand') {
+    if (prop.category === 'Villa / Lifestyle') return IMG_HILL_VILLA;
+    if (prop.category === 'Residential') return IMG_HILL_HOME;
+    if (prop.category === 'Land / Plots') return IMG_HILL_LAND;
+    if (prop.category === 'Hospitality') return IMG_HILL_ESTATE;
+  }
+  return prop.media[0]?.url;
+}
+
 function HomeView({
   properties,
   loading,
+  portfolioFocusTab,
   onSearch,
   onSelectProperty,
   onNavigate,
@@ -415,6 +543,7 @@ function HomeView({
 }: {
   properties: PublicProperty[];
   loading: boolean;
+  portfolioFocusTab?: PortfolioStage | null;
   onSearch: (partial: Partial<SearchFilters>) => void;
   onSelectProperty: (slug: string) => void;
   onNavigate: (section: AppSection) => void;
@@ -424,730 +553,336 @@ function HomeView({
   savedIds: Set<string>;
   onToggleSave: (propertyId: string) => void;
 }) {
-  const [heroMarket, setHeroMarket] = useState('all');
-  const [heroTx, setHeroTx] = useState('buy');
-  const [heroCat, setHeroCat] = useState('all');
-  const [heroQ, setHeroQ] = useState('');
-  const [activeInsight, setActiveInsight] = useState<MarketInsightArticle | null>(null);
+  const [activeCollectionTab, setActiveCollectionTab] = useState<
+    'all' | 'villas' | 'homes' | 'land' | 'ncr'
+  >('all');
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const droneCamera = useHeroDroneCamera();
 
-  const handleHeroSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSearch({
-      market: heroMarket,
-      transactionType: heroTx,
-      category: heroCat,
-      q: heroQ.trim(),
-    });
-  };
-
-  const featuredLocations = [
-    {
-      name: 'Dehradun',
-      market: 'Uttarakhand',
-      subtitle: 'Rajpur Road villas, builder floors & institutional plots',
-      image: HERO_IMG,
-    },
-    {
-      name: 'Gurugram',
-      market: 'Delhi NCR',
-      subtitle: 'Golf Course Ext. & Dwarka Exp. luxury apartments',
-      image: IMG_NCR_RES,
-    },
-    {
-      name: 'Rishikesh',
-      market: 'Uttarakhand',
-      subtitle: 'Section 143 converted plots & foothill lifestyle retreats',
-      image: IMG_PLOTS,
-    },
-    {
-      name: 'Noida',
-      market: 'Delhi NCR',
-      subtitle: 'Expressway Grade-A commercial floors & retail assets',
-      image: IMG_COMMERCIAL,
-    },
-    {
-      name: 'Mussoorie',
-      market: 'Uttarakhand',
-      subtitle: 'Landour ridge boutique resorts & heritage estates',
-      image: IMG_RESORT,
-    },
+  const signatureDestinations = [
+    { name: 'Dehradun', market: 'Uttarakhand', image: IMG_VILLA_POOL },
+    { name: 'Mussoorie', market: 'Uttarakhand', image: IMG_HILL_ESTATE },
+    { name: 'Rishikesh', market: 'Uttarakhand', image: IMG_HILL_LAND },
+    { name: 'Gurugram', market: 'Delhi NCR', image: IMG_NCR_RES },
+    { name: 'Noida', market: 'Delhi NCR', image: IMG_COMMERCIAL },
   ];
 
-  const [highlightMarket, setHighlightMarket] = useState<'all' | 'Uttarakhand' | 'Delhi NCR'>('all');
-  const [activeHighlightId, setActiveHighlightId] = useState<string | null>(null);
-
-  const featuredVerified = useMemo(() => {
-    const eligible = properties.filter((p) => {
-      if (p.verificationStatus !== 'approved' || p.availabilityStatus !== 'available') return false;
-      if (highlightMarket !== 'all' && p.market !== highlightMarket) return false;
+  const showcasedProperties = useMemo(() => {
+    const active = properties.filter((p) => p.availabilityStatus === 'available');
+    const filtered = active.filter((p) => {
+      if (activeCollectionTab === 'villas') return p.category === 'Villa / Lifestyle';
+      if (activeCollectionTab === 'homes')
+        return p.category === 'Residential' && p.market === 'Uttarakhand';
+      if (activeCollectionTab === 'land') return p.category === 'Land / Plots';
+      if (activeCollectionTab === 'ncr') return p.market === 'Delhi NCR';
       return true;
     });
-    // Sort by complete 4/4 verification checklist first, then most recently verified
-    return [...eligible]
-      .sort((a, b) => {
-        const scoreA = Object.values(a.checklist).filter(Boolean).length;
-        const scoreB = Object.values(b.checklist).filter(Boolean).length;
-        if (scoreB !== scoreA) return scoreB - scoreA;
-        return new Date(b.verifiedAt || b.publishedAt || b.createdAt).getTime() -
-          new Date(a.verifiedAt || a.publishedAt || a.createdAt).getTime();
-      })
-      .slice(0, 4);
-  }, [properties, highlightMarket]);
-
-  const activeHighlight = useMemo(() => {
-    if (featuredVerified.length === 0) return null;
-    return featuredVerified.find((p) => p.id === activeHighlightId) || featuredVerified[0];
-  }, [featuredVerified, activeHighlightId]);
-
-  const availableListings = useMemo(
-    () => properties.filter((p) => p.availabilityStatus === 'available').slice(0, 6),
-    [properties]
-  );
+    const sorted = [...filtered].sort((a, b) => {
+      if (activeCollectionTab === 'all') {
+        const ukA = a.market === 'Uttarakhand' ? 1 : 0;
+        const ukB = b.market === 'Uttarakhand' ? 1 : 0;
+        if (ukB !== ukA) return ukB - ukA;
+      }
+      return (
+        new Date(b.verifiedAt || b.publishedAt || b.createdAt).getTime() -
+        new Date(a.verifiedAt || a.publishedAt || a.createdAt).getTime()
+      );
+    });
+    return sorted.slice(0, 6);
+  }, [properties, activeCollectionTab]);
 
   return (
-    <div>
-      {/* Hero Section */}
-      <section className="relative bg-slate-950 text-white overflow-hidden">
-        <div className="absolute inset-0">
-          <img
-            src={HERO_IMG}
-            alt="Hillside contemporary stone and timber villa overlooking Dehradun foothills at golden hour"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover opacity-80"
+    <div className="bg-[#FAF9F6]">
+      {/* 1. Full-Viewport Vibrant Aerial Drone Hero — Completely Unobstructed */}
+      <section
+        ref={droneCamera.sectionRef}
+        onPointerMove={droneCamera.handlePointerMove}
+        onPointerLeave={droneCamera.handlePointerLeave}
+        aria-label="Aaranya Realty aerial property showcase"
+        className="relative bg-[#0F1B15] overflow-hidden h-[100svh] min-h-[580px] max-h-[1080px] flex flex-col justify-end"
+      >
+        <h1 className="sr-only">
+          Aaranya Realty — Luxury Hill Villas, Mountain Homes, and Land in Uttarakhand &amp; Delhi NCR
+        </h1>
+
+        <HeroDroneBackdrop
+          activeIndex={droneCamera.activeIndex}
+          isPlaying={droneCamera.isPlaying}
+          tilt={droneCamera.tilt}
+        />
+
+        <div className="relative z-30 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 sm:pb-8">
+          <HeroDroneControls
+            activeIndex={droneCamera.activeIndex}
+            isPlaying={droneCamera.isPlaying}
+            onSelectShot={droneCamera.selectShot}
+            onTogglePlay={droneCamera.togglePlay}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/55 to-slate-950/35" />
-        </div>
-
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 sm:pt-20 sm:pb-24 lg:pt-28 lg:pb-28">
-          <div className="max-w-3xl space-y-5">
-            <p className="text-sm font-medium text-slate-200 tracking-wide">
-              Uttarakhand &amp; Delhi NCR · Verified Property Discovery
-            </p>
-            <h1
-              className="font-display font-semibold tracking-tight text-white headline-balance leading-[1.12]"
-              style={{ fontSize: 'clamp(2.25rem, 4.4vw, 3.75rem)' }}
-            >
-              Verified homes, land, and commercial assets across the hills and NCR.
-            </h1>
-            <p className="text-base sm:text-lg text-slate-200 max-w-2xl leading-relaxed">
-              Every listing carries documented ownership or partner authorization, 14-day freshness verification, and jurisdiction-specific RERA disclosure before publication.
-            </p>
-          </div>
-
-          {/* Responsive Search Form */}
-          <form
-            onSubmit={handleHeroSearch}
-            className="mt-8 sm:mt-10 bg-white rounded-xl p-3 sm:p-4 shadow-xl border border-slate-200 text-slate-900"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
-              <div className="lg:col-span-2">
-                <label htmlFor="hero-tx" className="block text-xs font-medium text-slate-500 mb-1 px-1">
-                  Intent
-                </label>
-                <select
-                  id="hero-tx"
-                  value={heroTx}
-                  onChange={(e) => setHeroTx(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium text-slate-900 focus:outline-none focus:border-[#0F4C3A]"
-                >
-                  <option value="buy">Buy</option>
-                  <option value="lease">Lease</option>
-                  <option value="rent">Rent</option>
-                  <option value="all">All Types</option>
-                </select>
-              </div>
-
-              <div className="lg:col-span-2">
-                <label htmlFor="hero-market" className="block text-xs font-medium text-slate-500 mb-1 px-1">
-                  Market
-                </label>
-                <select
-                  id="hero-market"
-                  value={heroMarket}
-                  onChange={(e) => setHeroMarket(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium text-slate-900 focus:outline-none focus:border-[#0F4C3A]"
-                >
-                  <option value="all">All Markets</option>
-                  <option value="Uttarakhand">Uttarakhand</option>
-                  <option value="Delhi NCR">Delhi NCR</option>
-                </select>
-              </div>
-
-              <div className="lg:col-span-3">
-                <label htmlFor="hero-cat" className="block text-xs font-medium text-slate-500 mb-1 px-1">
-                  Property Category
-                </label>
-                <select
-                  id="hero-cat"
-                  value={heroCat}
-                  onChange={(e) => setHeroCat(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium text-slate-900 focus:outline-none focus:border-[#0F4C3A]"
-                >
-                  <option value="all">All Categories</option>
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="lg:col-span-3">
-                <label htmlFor="hero-q" className="block text-xs font-medium text-slate-500 mb-1 px-1">
-                  Locality, City or Code
-                </label>
-                <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="hero-q"
-                    type="text"
-                    value={heroQ}
-                    onChange={(e) => setHeroQ(e.target.value)}
-                    placeholder="Rajpur Road, Gurugram, Plot..."
-                    className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0F4C3A]"
-                  />
-                </div>
-              </div>
-
-              <div className="lg:col-span-2 flex items-end">
-                <button
-                  type="submit"
-                  className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-[#0F4C3A] hover:bg-[#0B3B2D] text-white text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  Search Listings
-                </button>
-              </div>
-            </div>
-          </form>
         </div>
       </section>
 
-      {/* Operating Commitments Strip (full-width below hero split) */}
-      <section className="border-b border-slate-200 bg-slate-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-          <div>
-            <div className="font-mono text-2xl font-medium text-slate-900 tabular-nums">14 Days</div>
-            <div className="text-xs sm:text-sm text-slate-600 mt-1">Mandatory listing freshness re-verification cycle</div>
-          </div>
-          <div>
-            <div className="font-mono text-2xl font-medium text-slate-900 tabular-nums">10 Min</div>
-            <div className="text-xs sm:text-sm text-slate-600 mt-1">First human advisor response SLA during business hours</div>
-          </div>
-          <div>
-            <div className="font-mono text-2xl font-medium text-slate-900 tabular-nums">100%</div>
-            <div className="text-xs sm:text-sm text-slate-600 mt-1">Partner listings internally reviewed before publication</div>
-          </div>
-          <div>
-            <div className="font-mono text-2xl font-medium text-slate-900 tabular-nums">2 Regions</div>
-            <div className="text-xs sm:text-sm text-slate-600 mt-1">Uttarakhand hill markets &amp; Delhi NCR urban corridors</div>
-          </div>
+      {/* Whisper-Quiet Architectural Philosophy Band */}
+      <section className="border-b border-[#E7E4DC] bg-white">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 text-center">
+          <p className="font-display italic text-2xl sm:text-3xl lg:text-4xl font-normal text-[#171916] headline-balance leading-snug">
+            Architecture shaped by mountain contours, enduring stone, and rare land value.
+          </p>
         </div>
       </section>
 
-      {/* Featured Verified Property Highlight Section */}
-      <section aria-labelledby="featured-highlight-heading" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-20 pb-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-          <div>
-            <p className="text-xs font-medium text-[#0F4C3A]">
-              4/4 Operational Checks Complete · Freshness Verified
-            </p>
-            <h2
-              id="featured-highlight-heading"
-              className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 headline-balance mt-1"
-            >
-              Featured verified highlights
-            </h2>
-          </div>
+      {/* 2. Scenic Panoramic Slider, 7-Photo Hill Mosaic & Fullscreen Lightbox */}
+      <ScenicGalleryShowcase onSelectFilter={onSearch} />
 
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start sm:self-auto">
-            {(['all', 'Uttarakhand', 'Delhi NCR'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setHighlightMarket(m);
-                  setActiveHighlightId(null);
-                }}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  highlightMarket === m
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+      {/* 3. Upcoming Launches & Previous Delivered Work */}
+      <PortfolioShowcase
+        externalTab={portfolioFocusTab}
+        onBrowseVerified={(region) => onSearch({ market: region })}
+      />
+
+      {/* 4. Signature Verified Residences — Editorial Gallery Grid */}
+      <section
+        aria-labelledby="featured-properties-heading"
+        className="bg-white py-16 sm:py-24"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 mb-12">
+            <div className="space-y-2">
+              <div className="w-10 h-px bg-[#9A7B4F]" />
+              <h2
+                id="featured-properties-heading"
+                className="font-display text-3xl sm:text-5xl font-medium text-[#171916] headline-balance"
               >
-                {m === 'all' ? 'All Verified' : m}
-              </button>
-            ))}
+                Signature residences &amp; land
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-1 p-1 bg-[#FAF9F6] border border-[#E7E4DC] rounded-sm self-start sm:self-auto overflow-x-auto max-w-full">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'villas', label: 'Hill Villas' },
+                  { id: 'homes', label: 'Mountain Homes' },
+                  { id: 'land', label: 'Hill Land' },
+                  { id: 'ncr', label: 'Delhi NCR' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveCollectionTab(tab.id)}
+                  className={`min-h-[38px] px-4 py-1.5 rounded-sm text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    activeCollectionTab === tab.id
+                      ? 'bg-[#141513] text-[#FAF9F6]'
+                      : 'text-[#64615A] hover:text-[#171916]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        {loading ? (
-          <div className="h-[420px] rounded-xl bg-slate-100 animate-pulse border border-slate-200" />
-        ) : activeHighlight ? (
-          <div className="space-y-5">
-            {/* Primary 2-Column Editorial Spotlight Card */}
-            <article className="bg-white border border-slate-200 rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
-              <div className="lg:col-span-7 relative bg-slate-100 min-h-[260px] sm:min-h-[340px]">
-                {activeHighlight.media[0] ? (
-                  <img
-                    src={activeHighlight.media[0].url}
-                    alt={activeHighlight.media[0].caption || activeHighlight.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-400">
-                    <Building2 className="w-10 h-10" />
-                  </div>
-                )}
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/40 to-transparent px-5 py-4 text-white">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-200">
-                    <span className="font-medium text-white">Verified &amp; Approved</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">Checked {formatShortDate(activeHighlight.verifiedAt)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{activeHighlight.locality}, {activeHighlight.city}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-                    <span className="font-mono text-slate-700">{activeHighlight.propertyCode}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-medium text-[#0F4C3A]">{activeHighlight.category}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{activeHighlight.sourceLabel}</span>
-                  </div>
-
-                  <h3 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 leading-snug headline-balance">
-                    {activeHighlight.title}
-                  </h3>
-
-                  <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
-                    {activeHighlight.description}
-                  </p>
-
-                  <dl className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-100">
-                    <div>
-                      <dt className="text-xs text-slate-500">Guide Price</dt>
-                      <dd className="font-mono text-lg font-semibold text-slate-900 tabular-nums mt-0.5">
-                        {formatINR(activeHighlight.priceAmount, activeHighlight.priceOnRequest)}
-                        {!activeHighlight.priceOnRequest && activeHighlight.transactionType !== 'buy' && (
-                          <span className="text-xs font-sans font-normal text-slate-500"> / mo</span>
-                        )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-slate-500">Area &amp; Possession</dt>
-                      <dd className="text-sm font-medium text-slate-900 tabular-nums mt-0.5">
-                        {activeHighlight.areaValue.toLocaleString('en-IN')} {activeHighlight.areaUnit} · {activeHighlight.possessionStatus}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  <div className="pt-3 border-t border-slate-100 flex items-start gap-2 text-xs text-slate-600">
-                    <ShieldCheck className="w-4 h-4 text-[#0F4C3A] shrink-0 mt-0.5" />
-                    <span>
-                      {Object.values(activeHighlight.checklist).filter(Boolean).length}/4 operational checks verified
-                      {activeHighlight.reraAuthority ? ` · ${activeHighlight.reraAuthority}` : ''}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => onSelectProperty(activeHighlight.slug)}
-                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0F4C3A] hover:bg-[#0B3B2D] text-white text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      <span>Inspect Verified Listing</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onToggleCompare(activeHighlight)}
-                      disabled={compareFull && !compareIds.has(activeHighlight.id)}
-                      aria-pressed={compareIds.has(activeHighlight.id)}
-                      className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg text-sm font-medium border transition-colors whitespace-nowrap ${
-                        compareIds.has(activeHighlight.id)
-                          ? 'bg-emerald-50 border-[#0F4C3A] text-[#0F4C3A] hover:bg-emerald-100/70 cursor-pointer'
-                          : compareFull
-                            ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
-                            : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer'
-                      }`}
-                    >
-                      {compareIds.has(activeHighlight.id) ? (
-                        <Check className="w-4 h-4" />
-                      ) : (
-                        <Scale className="w-4 h-4" />
-                      )}
-                      <span>{compareIds.has(activeHighlight.id) ? 'In Compare' : 'Compare'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onToggleSave(activeHighlight.id)}
-                      aria-pressed={savedIds.has(activeHighlight.id)}
-                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-lg text-sm font-medium border transition-colors whitespace-nowrap cursor-pointer ${
-                        savedIds.has(activeHighlight.id)
-                          ? 'bg-emerald-50 border-[#0F4C3A] text-[#0F4C3A] hover:bg-emerald-100/70'
-                          : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Bookmark
-                        className={`w-4 h-4 ${
-                          savedIds.has(activeHighlight.id) ? 'fill-[#0F4C3A]' : ''
-                        }`}
-                      />
-                      <span>{savedIds.has(activeHighlight.id) ? 'Saved' : 'Save'}</span>
-                    </button>
-                  </div>
-                  <span className="text-xs text-slate-500 font-mono tabular-nums">
-                    Valid until {formatShortDate(activeHighlight.nextVerificationAt)}
-                  </span>
-                </div>
-              </div>
-            </article>
-
-            {/* Selectable Verified Highlights Strip */}
-            {featuredVerified.length > 1 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {featuredVerified.map((item) => {
-                  const isSelected = item.id === activeHighlight.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setActiveHighlightId(item.id)}
-                      className={`text-left p-3.5 rounded-xl border transition-colors flex items-center gap-3.5 cursor-pointer min-h-[76px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F4C3A] ${
-                        isSelected
-                          ? 'border-[#0F4C3A] bg-[#0F4C3A]/[0.04]'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="w-14 h-14 rounded-lg overflow-hidden bg-slate-100 shrink-0">
-                        {item.media[0] ? (
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+              {[1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="aspect-[4/3] rounded-md bg-[#F4F1EA] animate-pulse"
+                />
+              ))}
+            </div>
+          ) : showcasedProperties.length === 0 ? (
+            <div className="rounded-md border border-[#E7E4DC] bg-[#FAF9F6] p-10 text-center space-y-3">
+              <p className="text-sm text-[#64615A]">No properties in this category right now.</p>
+              <button
+                type="button"
+                onClick={() => setActiveCollectionTab('all')}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0F3D2E] hover:underline cursor-pointer"
+              >
+                <span>Show all listings</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {showcasedProperties.map((prop) => {
+                const imgUrl = getEnrichedHomeImage(prop);
+                const isCompared = compareIds.has(prop.id);
+                const isSaved = savedIds.has(prop.id);
+                return (
+                  <article key={prop.id} className="group flex flex-col">
+                    <div className="relative aspect-[4/3] rounded-md overflow-hidden bg-[#F4F1EA]">
+                      <button
+                        type="button"
+                        onClick={() => onSelectProperty(prop.slug)}
+                        aria-label={`Inspect ${prop.title}`}
+                        className="block w-full h-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F3D2E]"
+                      >
+                        {imgUrl && !failedImages[imgUrl] ? (
                           <img
-                            src={item.media[0].url}
-                            alt={item.title}
+                            src={imgUrl}
+                            alt={prop.title}
                             referrerPolicy="no-referrer"
                             loading="lazy"
-                            className="w-full h-full object-cover"
+                            onError={() =>
+                              setFailedImages((prev) => ({
+                                ...prev,
+                                [imgUrl]: true,
+                              }))
+                            }
+                            className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-400">
-                            <Building2 className="w-5 h-5" />
+                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#141513] to-[#0F3D2E] text-white/70">
+                            <Building2 className="w-10 h-10" />
                           </div>
                         )}
+                      </button>
+
+                      {/* Quiet Floating Quick Actions */}
+                      <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onToggleCompare(prop)}
+                          disabled={compareFull && !isCompared}
+                          aria-label={isCompared ? 'Remove from comparison' : 'Compare property'}
+                          aria-pressed={isCompared}
+                          className={`w-10 h-10 rounded-sm backdrop-blur-md flex items-center justify-center transition-colors border ${
+                            isCompared
+                              ? 'bg-[#0F3D2E] border-[#0F3D2E] text-white cursor-pointer'
+                              : compareFull
+                                ? 'bg-[#141513]/30 border-white/10 text-white/40 cursor-not-allowed'
+                                : 'bg-[#141513]/50 border-white/15 hover:bg-[#141513]/85 text-white cursor-pointer'
+                          }`}
+                        >
+                          {isCompared ? (
+                            <Check className="w-4 h-4" />
+                          ) : (
+                            <Scale className="w-4 h-4" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onToggleSave(prop.id)}
+                          aria-label={isSaved ? 'Remove from saved' : 'Save property'}
+                          aria-pressed={isSaved}
+                          className={`w-10 h-10 rounded-sm backdrop-blur-md flex items-center justify-center transition-colors border cursor-pointer ${
+                            isSaved
+                              ? 'bg-[#0F3D2E] border-[#0F3D2E] text-white'
+                              : 'bg-[#141513]/50 border-white/15 hover:bg-[#141513]/85 text-white'
+                          }`}
+                        >
+                          <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
+                        </button>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs text-slate-500 truncate">
-                          {item.city} · Verified
-                        </div>
-                        <div className="text-sm font-semibold text-slate-900 truncate mt-0.5">
-                          {item.title}
-                        </div>
-                        <div className="font-mono text-xs text-[#0F4C3A] font-medium tabular-nums mt-0.5">
-                          {formatINR(item.priceAmount, item.priceOnRequest)}
-                        </div>
+                    </div>
+
+                    {/* Refined Editorial Typography Below Photo */}
+                    <button
+                      type="button"
+                      onClick={() => onSelectProperty(prop.slug)}
+                      className="pt-4 pb-4 border-b border-[#ECE8DF] text-left space-y-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F3D2E]"
+                    >
+                      <div className="text-xs text-[#9A7B4F]">
+                        <span>{prop.city}</span>
+                        <span aria-hidden="true"> · </span>
+                        <span className="text-[#64615A]">{prop.category}</span>
+                      </div>
+                      <h3 className="font-display text-2xl font-medium text-[#171916] group-hover:text-[#0F3D2E] transition-colors line-clamp-1">
+                        {prop.title}
+                      </h3>
+                      <div className="flex items-center gap-2 pt-1 text-sm">
+                        <span className="font-mono font-medium text-[#171916] tabular-nums">
+                          {formatINR(prop.priceAmount, prop.priceOnRequest)}
+                        </span>
+                        <span aria-hidden="true" className="text-[#D4CFC4]">
+                          ·
+                        </span>
+                        <span className="font-mono text-xs text-[#64615A] tabular-nums">
+                          {prop.areaValue.toLocaleString('en-IN')} {prop.areaUnit}
+                        </span>
                       </div>
                     </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500 bg-slate-50">
-            No verified highlight properties available for this market right now.
-          </div>
-        )}
-      </section>
+                  </article>
+                );
+              })}
+            </div>
+          )}
 
-      {/* Featured Verified Listings */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-          <div>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 headline-balance">
-              Verified active inventory
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 mt-2 max-w-2xl">
-              Direct company mandates, developer allocations, and approved channel partner properties across Uttarakhand and Delhi NCR.
-            </p>
+          <div className="mt-14 flex justify-center">
+            <button
+              type="button"
+              onClick={() => onSearch({})}
+              className="inline-flex items-center gap-2.5 min-h-[46px] px-7 py-2.5 rounded-sm border border-[#141513] bg-transparent hover:bg-[#141513] hover:text-[#FAF9F6] text-sm font-medium text-[#171916] tracking-wide transition-colors cursor-pointer"
+            >
+              <span>View Complete Portfolio</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onSearch({})}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0F4C3A] hover:underline whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
-          >
-            <span>Browse all listings</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
         </div>
-
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-96 rounded-xl bg-slate-100 animate-pulse border border-slate-200" />
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {availableListings.map((prop) => (
-              <PropertyCard
-                key={prop.id}
-                property={prop}
-                onSelect={onSelectProperty}
-                isCompared={compareIds.has(prop.id)}
-                compareDisabled={compareFull}
-                onToggleCompare={onToggleCompare}
-                isSaved={savedIds.has(prop.id)}
-                onToggleSave={onToggleSave}
-              />
-            ))}
-          </div>
-        )}
       </section>
 
-      {/* Featured Locations Bento Grid */}
-      <section className="bg-slate-50 border-y border-slate-200 py-14 sm:py-20">
+      {/* 5. Destinations Panorama — Pure Visual Strip */}
+      <section
+        aria-labelledby="destinations-heading"
+        className="border-t border-[#E7E4DC] bg-[#FAF9F6] py-16 sm:py-24"
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 headline-balance">
-                Priority markets across North India
+          <div className="flex items-end justify-between gap-4 mb-10">
+            <div className="space-y-2">
+              <div className="w-10 h-px bg-[#9A7B4F]" />
+              <h2
+                id="destinations-heading"
+                className="font-display text-3xl sm:text-5xl font-medium text-[#171916] headline-balance"
+              >
+                Destinations
               </h2>
-              <p className="text-sm sm:text-base text-slate-600 mt-2 max-w-2xl">
-                Distinct regulatory checklists for Uttarakhand hill land-use and Delhi NCR multi-state RERA jurisdictions.
-              </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('locations')}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0F4C3A] hover:underline whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0F3D2E] hover:text-[#9A7B4F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>View location guides</span>
+              <span>Location guides</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-5">
-            {featuredLocations.map((loc, idx) => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            {signatureDestinations.map((loc) => (
               <button
                 key={loc.name}
                 type="button"
                 onClick={() => onSearch({ market: loc.market, city: loc.name })}
-                className={`group relative rounded-xl overflow-hidden text-left border border-slate-200 min-h-[220px] flex flex-col justify-end p-5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F4C3A] ${
-                  idx < 2 ? 'lg:col-span-3 min-h-[260px]' : 'lg:col-span-2'
-                }`}
+                className="group relative aspect-[3/4] rounded-md overflow-hidden text-left flex flex-col justify-end p-5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F3D2E]"
               >
-                <img
-                  src={loc.image}
-                  alt={`${loc.name} real estate`}
-                  referrerPolicy="no-referrer"
-                  loading="lazy"
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent" />
-                <div className="relative text-white space-y-1">
-                  <div className="text-xs text-slate-200">{loc.market}</div>
-                  <div className="font-display text-xl font-semibold">{loc.name}</div>
-                  <div className="text-xs text-slate-200 line-clamp-2">{loc.subtitle}</div>
+                {failedImages[loc.image] ? (
+                  <div className="absolute inset-0 bg-gradient-to-br from-[#141513] to-[#0F3D2E]" />
+                ) : (
+                  <img
+                    src={loc.image}
+                    alt={`${loc.name}, ${loc.market}`}
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    onError={() =>
+                      setFailedImages((prev) => ({
+                        ...prev,
+                        [loc.image]: true,
+                      }))
+                    }
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#141513]/85 via-[#141513]/15 to-transparent" />
+                <div className="relative text-white">
+                  <div className="text-[11px] text-[#E7D7BA] tracking-wide">{loc.market}</div>
+                  <div className="font-display text-2xl font-medium mt-0.5">{loc.name}</div>
                 </div>
               </button>
             ))}
           </div>
         </div>
       </section>
-
-      {/* Buyer Advisory Services, Financial Tools & Market Insights */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 border-b border-slate-200">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-          <div className="max-w-2xl">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[#0F4C3A] mb-2">
-              Advisory Desks &amp; Planning Tools
-            </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 headline-balance">
-              Home loan support, NRI desk, and micro-market intelligence
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 mt-2">
-              Go beyond search with EMI &amp; stamp-duty calculators, FEMA-compliant NRI guidance, and territory-specific due-diligence briefings.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('advisory')}
-            className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg bg-[#0F4C3A] hover:bg-[#0B3B2D] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start md:self-auto"
-          >
-            <Calculator className="w-4 h-4" />
-            <span>Open Calculators &amp; Advisory</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-12">
-          {[
-            {
-              icon: Landmark,
-              title: 'Home Loan & EMI Desk',
-              desc: 'Compare EMI scenarios, LTV structures, and regional stamp duty before booking sanction appointments with partner banks.',
-              cta: 'Calculate EMI & Stamp Duty',
-            },
-            {
-              icon: Globe,
-              title: 'Dedicated NRI Investment Desk',
-              desc: 'Structured NRE/NRO acquisition workflows, live video property walkthroughs, and Power of Attorney checklists for overseas buyers.',
-              cta: 'Book NRI Consultation',
-            },
-            {
-              icon: ShieldCheck,
-              title: 'RERA & Section 143 Verification',
-              desc: 'Jurisdiction-specific reviews across UKRERA, HRERA, UPRERA, Delhi RERA, and Uttarakhand residential land conversion orders.',
-              cta: 'Explore Due Diligence',
-            },
-          ].map((card) => {
-            const Icon = card.icon;
-            return (
-              <div
-                key={card.title}
-                className="rounded-xl border border-slate-200 bg-slate-50/70 p-6 flex flex-col justify-between gap-5"
-              >
-                <div className="space-y-2.5">
-                  <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 text-[#0F4C3A] flex items-center justify-center">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-display text-lg font-semibold text-slate-900">{card.title}</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">{card.desc}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('advisory')}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0F4C3A] hover:underline self-start cursor-pointer"
-                >
-                  <span>{card.cta}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="space-y-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
-              <BookOpen className="w-4 h-4 text-[#0F4C3A]" />
-              <span>Market Insights &amp; Buyer Briefings</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('advisory')}
-              className="text-xs font-medium text-[#0F4C3A] hover:underline cursor-pointer"
-            >
-              View all tools &amp; guides
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {MARKET_INSIGHTS.map((article) => (
-              <article
-                key={article.id}
-                className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between gap-4 hover:border-slate-300 transition-colors"
-              >
-                <div className="space-y-2">
-                  <div className="text-xs text-slate-500">
-                    <span className="font-medium text-[#0F4C3A]">{article.category}</span>
-                    {' · '}
-                    <span>{article.readTime}</span>
-                  </div>
-                  <h3 className="font-display text-base font-semibold text-slate-900 leading-snug">
-                    {article.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-3">
-                    {article.summary}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveInsight(article)}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] text-xs font-medium text-[#0F4C3A] hover:underline self-start cursor-pointer"
-                >
-                  <span>Read Briefing</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Editorial Governance & Channel Partner CTA */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          <div className="lg:col-span-5 space-y-4">
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 headline-balance">
-              Built for verified brokerage operations, not unmoderated classifieds.
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              We separate legal property ownership from listing management, enforce internal verification before publication, and protect buyer privacy under India&apos;s DPDP framework.
-            </p>
-            <div className="pt-2 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigate('partner-apply')}
-                className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0F4C3A] hover:bg-[#0B3B2D] text-white text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Apply as Channel Partner
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('about')}
-                className="min-h-[44px] px-5 py-2.5 rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-50 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Read Verification Standards
-              </button>
-            </div>
-          </div>
-
-          <div className="lg:col-span-7 divide-y divide-slate-200 border-t border-b border-slate-200">
-            {[
-              {
-                num: '01.',
-                title: 'Ownership & Source Attribution',
-                desc: 'Every listing clearly identifies whether it is company-owned, direct-owner mandate, developer-authorised, or verified channel-partner inventory.',
-              },
-              {
-                num: '02.',
-                title: 'Mandatory Internal Approval Queue',
-                desc: 'Channel partners can submit drafts with authority letters and land-use records, but no external partner can publish directly without Operations sign-off.',
-              },
-              {
-                num: '03.',
-                title: 'Jurisdiction-Specific RERA & Land-Use Fields',
-                desc: 'Separate tracking for UKRERA, UPRERA, HRERA, Delhi RERA, and Uttarakhand Section 143 residential conversion status — paired with clear independent due-diligence notices.',
-              },
-              {
-                num: '04.',
-                title: 'Consent-First Lead Routing & Privacy',
-                desc: 'Enquiries record unbundled DPDP consent versions and preferred channels, automatically routing to territory advisors with a 10-minute response SLA.',
-              },
-            ].map((item) => (
-              <div key={item.num} className="py-5 flex gap-4 sm:gap-6">
-                <span className="font-mono text-sm font-medium text-[#0F4C3A] shrink-0 pt-0.5">{item.num}</span>
-                <div>
-                  <h3 className="text-base font-semibold text-slate-900">{item.title}</h3>
-                  <p className="text-sm text-slate-600 mt-1 leading-relaxed">{item.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <MarketInsightModal
-        article={activeInsight}
-        onClose={() => setActiveInsight(null)}
-        onBookAdvisory={() => onNavigate('advisory')}
-      />
     </div>
   );
 }
@@ -1184,6 +919,10 @@ function SearchView({
 }) {
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
   const [savedOnly, setSavedOnly] = useState(false);
+  const [quickViewState, setQuickViewState] = useState<{
+    property: PublicProperty;
+    initialTab: QuickViewMediaTab;
+  } | null>(null);
 
   const displayedProperties = useMemo(
     () => (savedOnly ? properties.filter((p) => savedIds.has(p.id)) : properties),
@@ -1201,7 +940,6 @@ function SearchView({
     filters.market !== 'all',
     filters.city !== 'all',
     filters.category !== 'all',
-    filters.transactionType !== 'all',
     filters.bhk !== 'all',
     Boolean(filters.maxPrice),
     filters.possession !== 'all',
@@ -1222,28 +960,6 @@ function SearchView({
           placeholder="Search locality, title, AE-UK..."
           className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-[#0F4C3A]"
         />
-      </div>
-
-      <div>
-        <label htmlFor="f-tx" className="block text-xs font-medium text-slate-600 mb-1.5">
-          Transaction Type
-        </label>
-        <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-lg">
-          {(['all', 'buy', 'lease', 'rent'] as const).map((tx) => (
-            <button
-              key={tx}
-              type="button"
-              onClick={() => onUpdateFilters({ ...filters, transactionType: tx })}
-              className={`min-h-[38px] text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                filters.transactionType === tx
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {tx === 'all' ? 'All' : tx.charAt(0).toUpperCase() + tx.slice(1)}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div>
@@ -1366,13 +1082,14 @@ function SearchView({
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-slate-200">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-7 border-b border-[#E7E4DC]">
+        <div className="space-y-2">
+          <div className="w-10 h-px bg-[#9A7B4F]" />
+          <h1 className="font-display text-3xl sm:text-5xl font-medium text-[#171916]">
             Verified Properties
           </h1>
-          <p className="text-sm text-slate-600 mt-1 tabular-nums">
+          <p className="text-sm text-[#64615A] tabular-nums">
             Showing {displayedProperties.length} {savedOnly ? 'saved' : 'published'}{' '}
             {displayedProperties.length === 1 ? 'listing' : 'listings'} · Filters sync to shareable URL
           </p>
@@ -1382,7 +1099,7 @@ function SearchView({
           <button
             type="button"
             onClick={() => setMobileFilterOpen(true)}
-            className="lg:hidden inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-800 bg-white hover:bg-slate-50 cursor-pointer"
+            className="lg:hidden inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-sm border border-[#D4CFC4] text-sm font-medium text-[#171916] bg-white hover:bg-[#F4F1EA] cursor-pointer"
           >
             <SlidersHorizontal className="w-4 h-4" />
             <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
@@ -1392,10 +1109,10 @@ function SearchView({
             type="button"
             onClick={() => setSavedOnly((prev) => !prev)}
             aria-pressed={savedOnly}
-            className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg border text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-sm border text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
               savedOnly
-                ? 'bg-[#0F4C3A] border-[#0F4C3A] text-white'
-                : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-50'
+                ? 'bg-[#0F3D2E] border-[#0F3D2E] text-white'
+                : 'bg-white border-[#D4CFC4] text-[#171916] hover:bg-[#F4F1EA]'
             }`}
           >
             <Bookmark className={`w-4 h-4 ${savedOnly ? 'fill-white' : ''}`} />
@@ -1405,16 +1122,16 @@ function SearchView({
           <div
             role="group"
             aria-label="Search results layout"
-            className="inline-flex rounded-lg border border-slate-300 bg-slate-50 p-0.5"
+            className="inline-flex rounded-sm border border-[#D4CFC4] bg-[#F4F1EA] p-0.5"
           >
             <button
               type="button"
               onClick={() => setViewMode('grid')}
               aria-pressed={viewMode === 'grid'}
-              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-sm text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 viewMode === 'grid'
-                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#141513] text-[#FAF9F6]'
+                  : 'text-[#64615A] hover:text-[#171916]'
               }`}
             >
               <LayoutGrid className="w-4 h-4" />
@@ -1424,10 +1141,10 @@ function SearchView({
               type="button"
               onClick={() => setViewMode('map')}
               aria-pressed={viewMode === 'map'}
-              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-sm text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 viewMode === 'map'
-                  ? 'bg-[#0F4C3A] text-white'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0F3D2E] text-white'
+                  : 'text-[#64615A] hover:text-[#171916]'
               }`}
             >
               <MapIcon className="w-4 h-4" />
@@ -1439,7 +1156,7 @@ function SearchView({
             aria-label="Sort listings"
             value={filters.sort}
             onChange={(e) => onUpdateFilters({ ...filters, sort: e.target.value })}
-            className="min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white text-slate-900 focus:outline-none focus:border-[#0F4C3A]"
+            className="min-h-[44px] px-3 py-2 rounded-sm border border-[#D4CFC4] text-sm bg-white text-[#171916] focus:outline-none focus:border-[#0F3D2E]"
           >
             <option value="newest">Sort: Recently Verified</option>
             <option value="price_asc">Price: Low to High</option>
@@ -1450,9 +1167,9 @@ function SearchView({
 
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Desktop Sidebar Filters */}
-        <aside className="hidden lg:block lg:col-span-3 border border-slate-200 rounded-xl p-5 bg-white sticky top-20">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-4 pb-3 border-b border-slate-100">
-            <Filter className="w-4 h-4 text-[#0F4C3A]" />
+        <aside className="hidden lg:block lg:col-span-3 border border-[#E7E4DC] rounded-md p-5 bg-white sticky top-24">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#171916] mb-4 pb-3 border-b border-[#ECE8DF]">
+            <Filter className="w-4 h-4 text-[#9A7B4F]" />
             <span>Refine Search</span>
           </div>
           {filterForm}
@@ -1460,6 +1177,17 @@ function SearchView({
 
         {/* Listings Grid or Map View */}
         <div className="lg:col-span-9">
+          <AreaHighlightsSection
+            market={filters.market}
+            city={filters.city}
+            searchQuery={filters.q}
+            properties={displayedProperties}
+            onSelectLocation={(nextMarket, nextCity) =>
+              onUpdateFilters({ ...filters, market: nextMarket, city: nextCity, q: '' })
+            }
+            onSelectLocalityQuery={(nextQ) => onUpdateFilters({ ...filters, q: nextQ })}
+          />
+
           {error && (
             <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 mb-6">
               {error}
@@ -1521,6 +1249,9 @@ function SearchView({
                   key={prop.id}
                   property={prop}
                   onSelect={onSelectProperty}
+                  onQuickView={(p, initialTab = 'photos') =>
+                    setQuickViewState({ property: p, initialTab })
+                  }
                   isCompared={compareIds.has(prop.id)}
                   compareDisabled={compareFull}
                   onToggleCompare={onToggleCompare}
@@ -1532,6 +1263,24 @@ function SearchView({
           )}
         </div>
       </div>
+
+      {/* Property Quick View Modal */}
+      {quickViewState && (
+        <PropertyQuickViewModal
+          property={quickViewState.property}
+          initialTab={quickViewState.initialTab}
+          isCompared={compareIds.has(quickViewState.property.id)}
+          compareDisabled={compareFull}
+          onToggleCompare={onToggleCompare}
+          isSaved={savedIds.has(quickViewState.property.id)}
+          onToggleSave={onToggleSave}
+          onClose={() => setQuickViewState(null)}
+          onViewDetails={(slug) => {
+            setQuickViewState(null);
+            onSelectProperty(slug);
+          }}
+        />
+      )}
 
       {/* Mobile Filter Drawer */}
       {mobileFilterOpen && (
@@ -1778,9 +1527,6 @@ function PropertyDetailView({
               <div className="text-left sm:text-right">
                 <div className="font-mono text-2xl font-semibold text-slate-900 tabular-nums">
                   {formatINR(property.priceAmount, property.priceOnRequest)}
-                  {!property.priceOnRequest && property.transactionType !== 'buy' && (
-                    <span className="text-sm font-sans font-normal text-slate-500"> / month</span>
-                  )}
                 </div>
                 <div className="text-xs text-slate-500 mt-0.5">
                   {property.negotiable ? 'Negotiable commercial terms' : 'Fixed price'} · Status:{' '}
@@ -2188,7 +1934,7 @@ function PropertyDetailView({
                       className="mt-0.5 w-4 h-4 accent-[#0F4C3A] shrink-0"
                     />
                     <span>
-                      <strong>Required:</strong> I consent to Aaroh Estates contacting me via my chosen channel to respond to this property enquiry under Privacy Notice <span className="font-mono">privacy-2026-01</span>.
+                      <strong>Required:</strong> I consent to Aaranya Realty contacting me via my chosen channel to respond to this property enquiry under Privacy Notice <span className="font-mono">privacy-2026-01</span>.
                     </span>
                   </label>
 
@@ -2239,8 +1985,8 @@ function PropertyDetailView({
               : '919810011223';
 
         const whatsappTemplate = isUnavailable
-          ? `Hello Aaroh Estates Advisory Desk, I am enquiring about "${property.title}" (Code: ${property.propertyCode}, ID: ${property.id}) in ${property.locality}, ${property.city}. Could you please share its current availability or similar verified options?`
-          : `Hello Aaroh Estates Advisory Desk, I would like to inquire about "${property.title}" (Code: ${property.propertyCode}, ID: ${property.id}) in ${property.locality}, ${property.city}. Could you please share the verified details and available slots for a site visit?`;
+          ? `Hello Aaranya Realty Advisory Desk, I am enquiring about "${property.title}" (Code: ${property.propertyCode}, ID: ${property.id}) in ${property.locality}, ${property.city}. Could you please share its current availability or similar verified options?`
+          : `Hello Aaranya Realty Advisory Desk, I would like to inquire about "${property.title}" (Code: ${property.propertyCode}, ID: ${property.id}) in ${property.locality}, ${property.city}. Could you please share the verified details and available slots for a site visit?`;
 
         const whatsappHref = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(whatsappTemplate)}`;
 
@@ -2301,7 +2047,7 @@ function LocationsView({
       market: 'Delhi NCR',
       authority: 'HRERA (Haryana) · UPRERA (Uttar Pradesh) · Delhi RERA',
       summary:
-        'High-volume urban residential apartments, independent builder floors, Grade-A office floorplates, and pre-leased retail across multiple state RERA authorities.',
+        'High-volume urban residential apartments, independent builder floors, Grade-A office floorplates, and high-street retail across multiple state RERA authorities.',
       cities: [
         { name: 'Gurugram', focus: 'Golf Course Extension & Dwarka Expressway luxury residences' },
         { name: 'Noida', focus: 'Noida Expressway Grade-A offices, IT/ITES & high-rise homes' },
@@ -2312,29 +2058,30 @@ function LocationsView({
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12">
       <div className="max-w-3xl space-y-3">
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 headline-balance">
+        <div className="w-10 h-px bg-[#9A7B4F]" />
+        <h1 className="font-display text-3xl sm:text-5xl font-medium text-[#171916] headline-balance">
           Uttarakhand &amp; Delhi NCR Location Guides
         </h1>
-        <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+        <p className="text-sm sm:text-base text-[#64615A] leading-relaxed">
           Explore verified listings by city and review the regional authority and documentation taxonomy applicable to each jurisdiction.
         </p>
       </div>
 
       <div className="space-y-10">
         {guides.map((g) => (
-          <section key={g.market} className="border border-slate-200 rounded-xl p-6 sm:p-8 bg-white space-y-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-100 pb-5">
+          <section key={g.market} className="border border-[#E7E4DC] rounded-md p-6 sm:p-9 bg-white space-y-6">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#ECE8DF] pb-5">
               <div>
-                <div className="text-xs font-medium text-[#0F4C3A]">{g.authority}</div>
-                <h2 className="font-display text-2xl font-semibold text-slate-900 mt-1">{g.market}</h2>
-                <p className="text-sm text-slate-600 mt-2 max-w-3xl leading-relaxed">{g.summary}</p>
+                <div className="text-xs font-medium text-[#9A7B4F]">{g.authority}</div>
+                <h2 className="font-display text-3xl font-medium text-[#171916] mt-1">{g.market}</h2>
+                <p className="text-sm text-[#64615A] mt-2 max-w-3xl leading-relaxed">{g.summary}</p>
               </div>
               <button
                 type="button"
                 onClick={() => onExploreLocation(g.market, 'all')}
-                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm font-medium hover:bg-[#0B3B2D] whitespace-nowrap shrink-0 cursor-pointer self-start md:self-auto"
+                className="min-h-[44px] px-5 py-2 rounded-sm bg-[#0F3D2E] text-white text-sm font-medium hover:bg-[#0A2E22] whitespace-nowrap shrink-0 cursor-pointer self-start md:self-auto transition-colors"
               >
                 View All {g.market}
               </button>
@@ -2348,13 +2095,13 @@ function LocationsView({
                     key={c.name}
                     type="button"
                     onClick={() => onExploreLocation(g.market, c.name)}
-                    className="text-left p-4 rounded-lg border border-slate-200 hover:border-[#0F4C3A] bg-slate-50/70 hover:bg-white transition-colors space-y-1.5 cursor-pointer"
+                    className="text-left p-5 rounded-sm border border-[#E7E4DC] hover:border-[#C7A977] bg-[#FAF9F6] hover:bg-white transition-colors space-y-1.5 cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900">{c.name}</span>
-                      <span className="font-mono text-xs text-slate-500 tabular-nums">{count} live</span>
+                      <span className="font-display text-xl font-medium text-[#171916]">{c.name}</span>
+                      <span className="font-mono text-xs text-[#9A7B4F] tabular-nums">{count} live</span>
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{c.focus}</p>
+                    <p className="text-xs text-[#64615A] leading-relaxed">{c.focus}</p>
                   </button>
                 );
               })}
@@ -2362,265 +2109,6 @@ function LocationsView({
           </section>
         ))}
       </div>
-    </div>
-  );
-}
-
-/* ==================== PARTNER APPLICATION VIEW ==================== */
-function PartnerApplicationView({ onOpenAuth }: { onOpenAuth: () => void }) {
-  const [legalName, setLegalName] = useState('');
-  const [primaryContact, setPrimaryContact] = useState('');
-  const [email, setEmail] = useState('');
-  const [mobile, setMobile] = useState('');
-  const [partnerType, setPartnerType] = useState('Brokerage');
-  const [reraRegistrationNo, setReraRegistrationNo] = useState('');
-  const [reraAuthority, setReraAuthority] = useState('Uttarakhand RERA (UKRERA)');
-  const [pan, setPan] = useState('');
-  const [gstin, setGstin] = useState('');
-  const [selectedCities, setSelectedCities] = useState<string[]>(['Dehradun']);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [submittedId, setSubmittedId] = useState<string | null>(null);
-
-  const allCities = ['Dehradun', 'Rishikesh', 'Mussoorie', 'Haridwar', 'Gurugram', 'Noida', 'Greater Noida', 'Delhi'];
-
-  const toggleCity = (city: string) => {
-    setSelectedCities((prev) => (prev.includes(city) ? prev.filter((c) => c !== city) : [...prev, city]));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-    try {
-      const res = await apiRequest<{ id: string }>('/partners/applications', {
-        method: 'POST',
-        body: {
-          legalName,
-          displayName: legalName,
-          partnerType,
-          primaryContact,
-          email,
-          mobile,
-          serviceCities: selectedCities,
-          pan,
-          gstin: gstin || undefined,
-          reraRegistrationNo,
-          reraAuthority,
-        },
-      });
-      setSubmittedId(res.id);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to submit partner application.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
-      <div className="space-y-3 mb-8">
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 headline-balance">
-          Channel Partner Registration
-        </h1>
-        <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-          Approved real-estate brokerages and consultants receive dedicated portal logins to submit inventory, upload authorization evidence, and track verification status within a 1-business-day SLA.
-        </p>
-        <p className="text-xs text-slate-500">
-          Already an approved partner?{' '}
-          <button type="button" onClick={onOpenAuth} className="text-[#0F4C3A] font-medium hover:underline cursor-pointer">
-            Sign in to the Partner Portal
-          </button>
-          .
-        </p>
-      </div>
-
-      {submittedId ? (
-        <div className="border border-emerald-200 bg-emerald-50 rounded-xl p-6 space-y-3">
-          <div className="flex items-center gap-2 text-emerald-900 font-semibold">
-            <CheckCircle2 className="w-5 h-5" />
-            <span>Partner Application Submitted</span>
-          </div>
-          <p className="text-sm text-emerald-900/90 leading-relaxed">
-            Application <span className="font-mono font-medium">{submittedId}</span> is now queued in our Admin Partner Directory for RERA and agreement review. Once approved, your team can submit listings through the scoped Partner Portal.
-          </p>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="border border-slate-200 rounded-xl p-6 sm:p-8 bg-white space-y-5">
-          {error && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">{error}</div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="pa-legal" className="block text-xs font-medium text-slate-700 mb-1">
-                Legal Business Name *
-              </label>
-              <input
-                id="pa-legal"
-                type="text"
-                required
-                value={legalName}
-                onChange={(e) => setLegalName(e.target.value)}
-                placeholder="e.g. Shivalik Realty Advisors LLP"
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="pa-type" className="block text-xs font-medium text-slate-700 mb-1">
-                Partner Type
-              </label>
-              <select
-                id="pa-type"
-                value={partnerType}
-                onChange={(e) => setPartnerType(e.target.value)}
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-              >
-                <option value="Brokerage">Brokerage</option>
-                <option value="Channel Agency">Channel Agency</option>
-                <option value="Independent Consultant">Independent Consultant</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="pa-contact" className="block text-xs font-medium text-slate-700 mb-1">
-                Primary Contact Person *
-              </label>
-              <input
-                id="pa-contact"
-                type="text"
-                required
-                value={primaryContact}
-                onChange={(e) => setPrimaryContact(e.target.value)}
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="pa-mobile" className="block text-xs font-medium text-slate-700 mb-1">
-                Mobile Number (India) *
-              </label>
-              <input
-                id="pa-mobile"
-                type="tel"
-                required
-                value={mobile}
-                onChange={(e) => setMobile(e.target.value)}
-                placeholder="+91 98XXX XXXXX"
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="pa-email" className="block text-xs font-medium text-slate-700 mb-1">
-                Business Email *
-              </label>
-              <input
-                id="pa-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="pa-rera" className="block text-xs font-medium text-slate-700 mb-1">
-                RERA Agent Registration No. *
-              </label>
-              <input
-                id="pa-rera"
-                type="text"
-                required
-                value={reraRegistrationNo}
-                onChange={(e) => setReraRegistrationNo(e.target.value)}
-                placeholder="e.g. UKREA04240000182"
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="pa-auth" className="block text-xs font-medium text-slate-700 mb-1">
-                RERA Jurisdiction
-              </label>
-              <select
-                id="pa-auth"
-                value={reraAuthority}
-                onChange={(e) => setReraAuthority(e.target.value)}
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-              >
-                <option value="Uttarakhand RERA (UKRERA)">Uttarakhand RERA (UKRERA)</option>
-                <option value="Haryana RERA (HRERA Gurugram)">Haryana RERA (HRERA Gurugram)</option>
-                <option value="Uttar Pradesh RERA (UPRERA)">Uttar Pradesh RERA (UPRERA)</option>
-                <option value="Delhi RERA">Delhi RERA</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="pa-pan" className="block text-xs font-medium text-slate-700 mb-1">
-                PAN (Masked on Storage)
-              </label>
-              <input
-                id="pa-pan"
-                type="text"
-                value={pan}
-                onChange={(e) => setPan(e.target.value)}
-                placeholder="ABCDE1234F"
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono uppercase"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label htmlFor="pa-gst" className="block text-xs font-medium text-slate-700 mb-1">
-                GSTIN (Optional)
-              </label>
-              <input
-                id="pa-gst"
-                type="text"
-                value={gstin}
-                onChange={(e) => setGstin(e.target.value)}
-                placeholder="05AAHCH8821K1Z4"
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono uppercase"
-              />
-            </div>
-          </div>
-
-          <div>
-            <span className="block text-xs font-medium text-slate-700 mb-2">Service Cities</span>
-            <div className="flex flex-wrap gap-2">
-              {allCities.map((city) => {
-                const selected = selectedCities.includes(city);
-                return (
-                  <button
-                    key={city}
-                    type="button"
-                    onClick={() => toggleCity(city)}
-                    className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                      selected
-                        ? 'bg-[#0F4C3A] text-white border-[#0F4C3A]'
-                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    {city}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="pt-2">
-            <button
-              type="submit"
-              disabled={submitting}
-              className="min-h-[46px] px-6 py-2.5 rounded-lg bg-[#0F4C3A] hover:bg-[#0B3B2D] disabled:opacity-60 text-white text-sm font-medium cursor-pointer"
-            >
-              {submitting ? 'Submitting Application…' : 'Submit Partner Application'}
-            </button>
-          </div>
-        </form>
-      )}
     </div>
   );
 }
@@ -2634,52 +2122,57 @@ function AboutAndPrivacyView({
   onOpenAuth: () => void;
 }) {
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12">
-      <div className="space-y-4">
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 headline-balance">
-          About Aaroh Estates &amp; Governance Standards
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12">
+      <div className="space-y-4 max-w-3xl">
+        <div className="w-10 h-px bg-[#9A7B4F]" />
+        <h1 className="font-display text-3xl sm:text-5xl font-medium text-[#171916] headline-balance">
+          About Aaranya Realty &amp; Governance Standards
         </h1>
-        <p className="text-base text-slate-600 leading-relaxed">
-          Aaroh Estates combines a public verified real-estate discovery website with a single operational CRM and a controlled Channel Partner Portal across Uttarakhand and Delhi NCR.
+        <p className="text-base text-[#64615A] leading-relaxed">
+          Aaranya Realty combines a public verified real-estate discovery website with a single operational CRM and a controlled Channel Partner Portal across Uttarakhand and Delhi NCR.
         </p>
       </div>
 
-      <section className="space-y-4 border-t border-slate-200 pt-8">
-        <h2 className="font-display text-2xl font-semibold text-slate-900">
+      <section className="space-y-4 border-t border-[#E7E4DC] pt-8 max-w-3xl">
+        <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#171916]">
           Listing Verification &amp; Legal Due Diligence
         </h2>
-        <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
-          Every property published on Aaroh Estates undergoes an internal operational verification workflow confirming ownership or partner authorization, pricing freshness, RERA jurisdiction fields (UKRERA, HRERA, UPRERA, Delhi RERA), and land-use conversion details for Uttarakhand plots. Listings are re-confirmed every 14 days.
+        <p className="text-sm sm:text-base text-[#3E3C37] leading-relaxed">
+          Every property published on Aaranya Realty undergoes an internal operational verification workflow confirming ownership or partner authorization, pricing freshness, RERA jurisdiction fields (UKRERA, HRERA, UPRERA, Delhi RERA), and land-use conversion details for Uttarakhand plots. Listings are re-confirmed every 14 days.
         </p>
-        <p className="text-sm text-slate-600 leading-relaxed">
-          Important Disclaimer: Platform verification checks do not replace independent legal title verification, technical inspection, or statutory due diligence. Aaroh Estates does not collect online token money, escrow payments, or imply guaranteed investment returns.
+        <p className="text-sm text-[#64615A] leading-relaxed">
+          Important Disclaimer: Platform verification checks do not replace independent legal title verification, technical inspection, or statutory due diligence. Aaranya Realty does not collect online token money, escrow payments, or imply guaranteed investment returns.
         </p>
       </section>
 
-      <section className="space-y-4 border-t border-slate-200 pt-8">
-        <h2 className="font-display text-2xl font-semibold text-slate-900">
+      <section className="space-y-4 border-t border-[#E7E4DC] pt-8 max-w-3xl">
+        <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#171916]">
           Privacy Notice &amp; DPDP Compliance (privacy-2026-01)
         </h2>
-        <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+        <p className="text-sm sm:text-base text-[#3E3C37] leading-relaxed">
           In alignment with India&apos;s Digital Personal Data Protection (DPDP) Rules, 2025, every enquiry captures explicit, unbundled consent recording purpose, approved channels (phone, WhatsApp, email), notice version, and timestamp. Promotional marketing updates are strictly optional and separate from enquiry responses.
         </p>
-        <p className="text-sm text-slate-600 leading-relaxed">
+        <p className="text-sm text-[#64615A] leading-relaxed">
           Contacts may withdraw consent or request Do Not Contact (DNC) suppression at any time. Call recording remains disabled by default unless separately authorized under applicable notice and retention controls.
         </p>
       </section>
+
+      <AboutTestimonialsSection />
+
+      <AboutFaqSection />
 
       <div className="flex flex-wrap gap-3 pt-2">
         <button
           type="button"
           onClick={() => onNavigate('search')}
-          className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0F4C3A] text-white text-sm font-medium hover:bg-[#0B3B2D] cursor-pointer"
+          className="min-h-[46px] px-6 py-2.5 rounded-sm bg-[#0F3D2E] text-white text-sm font-medium hover:bg-[#0A2E22] transition-colors cursor-pointer"
         >
           Browse Verified Listings
         </button>
         <button
           type="button"
           onClick={onOpenAuth}
-          className="min-h-[44px] px-5 py-2.5 rounded-lg border border-slate-300 text-slate-800 text-sm font-medium hover:bg-slate-50 cursor-pointer"
+          className="min-h-[46px] px-6 py-2.5 rounded-sm border border-[#141513] text-[#171916] text-sm font-medium hover:bg-[#141513] hover:text-[#FAF9F6] transition-colors cursor-pointer"
         >
           Team &amp; Partner Sign In
         </button>
@@ -2688,7 +2181,7 @@ function AboutAndPrivacyView({
   );
 }
 
-/* ==================== QUIET FOOTER ==================== */
+/* ==================== OBSIDIAN ARCHITECTURAL FOOTER ==================== */
 function Footer({
   onNavigate,
   onOpenAuth,
@@ -2696,76 +2189,255 @@ function Footer({
   onNavigate: (section: AppSection) => void;
   onOpenAuth: () => void;
 }) {
+  const [email, setEmail] = useState('');
+  const [regionInterest, setRegionInterest] = useState<'All' | MarketRegion>('All');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<{
+    email: string;
+    regionInterest: 'All' | MarketRegion;
+    alreadySubscribed: boolean;
+  } | null>(null);
+
+  const handleSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = email.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed)) {
+      setErrorMsg('Please enter a valid email address.');
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await apiRequest<{
+        email: string;
+        regionInterest: 'All' | MarketRegion;
+        alreadySubscribed: boolean;
+      }>('/public/newsletter', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: trimmed,
+          regionInterest,
+          noticeVersion: 'privacy-2026-01',
+        }),
+      });
+      setConfirmation(res);
+      setEmail('');
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg('Unable to register your email right now. Please try again.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <footer className="border-t border-slate-200 bg-slate-50 text-slate-600">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-        <div className="space-y-2.5">
-          <div className="font-display text-lg font-semibold text-slate-900">Aaroh Estates</div>
-          <p className="text-xs leading-relaxed text-slate-600">
-            Verified residential, commercial, land/plot, villa, and hospitality brokerage platform operating across Uttarakhand and Delhi NCR.
+    <footer className="bg-[#141513] text-stone-300 border-t border-white/10">
+      {/* Discreet Private Launch Briefings Subscription Band */}
+      <div className="border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
+            <div className="lg:col-span-6 space-y-3">
+              <div className="flex items-center gap-3">
+                <span className="w-8 h-px bg-[#C7A977]" aria-hidden="true" />
+                <span className="text-[11px] font-medium tracking-[0.14em] text-[#C7A977]">
+                  Private Launch Briefings
+                </span>
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-normal text-[#FAF9F6] tracking-[-0.015em] headline-balance leading-snug">
+                Receive discreet previews of upcoming hill estates &amp; NCR releases.
+              </h2>
+              <p className="text-xs text-stone-400 leading-relaxed max-w-md">
+                Occasional architectural dossiers, pre-launch invitations, and verified land dispatches. No routine broadcasts.
+              </p>
+            </div>
+
+            <div className="lg:col-span-6">
+              {confirmation ? (
+                <div className="border border-[#C7A977]/35 bg-white/[0.03] rounded-sm px-5 py-4 space-y-2">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 w-5 h-5 rounded-full bg-[#C7A977]/15 border border-[#C7A977]/50 text-[#C7A977] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </span>
+                    <div className="space-y-1 text-xs">
+                      <p className="text-[#FAF9F6] font-medium">
+                        {confirmation.alreadySubscribed
+                          ? 'Your preferences have been updated on our private list.'
+                          : 'You are registered for private launch briefings.'}
+                      </p>
+                      <p className="text-stone-400 leading-relaxed">
+                        <span className="text-stone-200">{confirmation.email}</span>
+                        {' · '}
+                        {confirmation.regionInterest === 'All'
+                          ? 'Uttarakhand Hills & Delhi NCR'
+                          : confirmation.regionInterest}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pl-8">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmation(null)}
+                      className="text-[11px] text-[#C7A977] hover:text-[#E7D7BA] transition-colors cursor-pointer"
+                    >
+                      Register another email
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleSubscribe} noValidate className="space-y-4">
+                  {/* Minimal Text-Only Region Focus Selector */}
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px]">
+                    <span className="text-stone-500">Interest:</span>
+                    {(
+                      [
+                        { id: 'All', label: 'All Launches' },
+                        { id: 'Uttarakhand', label: 'Uttarakhand Hills' },
+                        { id: 'Delhi NCR', label: 'Delhi NCR' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setRegionInterest(opt.id)}
+                        className={`pb-0.5 transition-colors cursor-pointer ${
+                          regionInterest === opt.id
+                            ? 'text-[#E7D7BA] border-b border-[#C7A977]'
+                            : 'text-stone-400 hover:text-stone-200 border-b border-transparent'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Architectural Underline Email Field + Poised Submit Button */}
+                  <div className="flex flex-col sm:flex-row sm:items-end gap-4">
+                    <div className="flex-1">
+                      <label htmlFor="footer-newsletter-email" className="sr-only">
+                        Email address for new project launches
+                      </label>
+                      <input
+                        id="footer-newsletter-email"
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (errorMsg) setErrorMsg(null);
+                        }}
+                        placeholder="Enter your email address"
+                        disabled={submitting}
+                        className="w-full min-h-[44px] bg-transparent border-b border-white/25 focus:border-[#C7A977] py-2.5 text-sm text-[#FAF9F6] placeholder:text-stone-500 focus:outline-none transition-colors"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-sm border border-[#C7A977]/65 text-xs font-medium tracking-[0.06em] text-[#E7D7BA] hover:bg-[#C7A977] hover:text-[#141513] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>{submitting ? 'Registering…' : 'Request Briefings'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {errorMsg && (
+                    <p role="alert" className="text-xs text-rose-300">
+                      {errorMsg}
+                    </p>
+                  )}
+
+                  <p className="text-[11px] text-stone-500 leading-relaxed">
+                    By subscribing, you consent to receive new project launch notices via email under our{' '}
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('about')}
+                      className="text-stone-400 underline underline-offset-2 hover:text-[#E7D7BA] transition-colors cursor-pointer"
+                    >
+                      DPDP Privacy Notice
+                    </button>
+                    . Opt out at any time.
+                  </p>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Architectural 4-Column Directory */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+        <div className="space-y-4">
+          <div className="inline-block bg-[#FAF9F6] px-4 py-2.5 rounded-sm border border-[#C7A977]/30">
+            <img
+              src="/assets/aistudio/Aaranya_Realty_Mountain_Emblem_a5081884.png"
+              alt="Aaranya Realty — Live · Invest · Grow"
+              className="h-14 w-auto object-contain mix-blend-multiply"
+            />
+          </div>
+          <div className="w-8 h-px bg-[#C7A977]" />
+          <p className="text-xs leading-relaxed text-stone-400">
+            Curated mountain villas, residential estates, and verified land across Uttarakhand and Delhi NCR.
           </p>
         </div>
 
-        <div className="space-y-2 text-xs">
-          <div className="font-semibold text-slate-900">Discovery</div>
-          <ul className="space-y-1.5">
+        <div className="space-y-3 text-xs">
+          <div className="font-medium text-[#C7A977] tracking-wide">Portfolio</div>
+          <ul className="space-y-2.5 text-stone-300">
             <li>
-              <button type="button" onClick={() => onNavigate('search')} className="hover:text-slate-900 cursor-pointer">
+              <button type="button" onClick={() => onNavigate('search')} className="hover:text-white transition-colors cursor-pointer">
                 All Verified Properties
               </button>
             </li>
             <li>
-              <button type="button" onClick={() => onNavigate('locations')} className="hover:text-slate-900 cursor-pointer">
+              <button type="button" onClick={() => onNavigate('locations')} className="hover:text-white transition-colors cursor-pointer">
                 Uttarakhand &amp; Delhi NCR Guides
               </button>
             </li>
             <li>
-              <button type="button" onClick={() => onNavigate('advisory')} className="hover:text-slate-900 cursor-pointer">
+              <button type="button" onClick={() => onNavigate('advisory')} className="hover:text-white transition-colors cursor-pointer">
                 EMI Calculator &amp; NRI Advisory
               </button>
             </li>
             <li>
-              <button type="button" onClick={() => onNavigate('partner-apply')} className="hover:text-slate-900 cursor-pointer">
-                Channel Partner Registration
+              <button type="button" onClick={() => onNavigate('partner-portal')} className="hover:text-white transition-colors cursor-pointer">
+                Partner Portal &amp; Registration
               </button>
             </li>
           </ul>
         </div>
 
-        <div className="space-y-2 text-xs">
-          <div className="font-semibold text-slate-900">Operations</div>
-          <ul className="space-y-1.5">
+        <div className="space-y-3 text-xs">
+          <div className="font-medium text-[#C7A977] tracking-wide">Governance</div>
+          <ul className="space-y-2.5 text-stone-300">
             <li>
-              <button type="button" onClick={onOpenAuth} className="hover:text-slate-900 cursor-pointer">
+              <button type="button" onClick={onOpenAuth} className="hover:text-white transition-colors cursor-pointer">
                 Internal CRM Sign In
               </button>
             </li>
             <li>
-              <button type="button" onClick={onOpenAuth} className="hover:text-slate-900 cursor-pointer">
+              <button type="button" onClick={onOpenAuth} className="hover:text-white transition-colors cursor-pointer">
                 Partner Portal Sign In
               </button>
             </li>
             <li>
-              <button type="button" onClick={() => onNavigate('about')} className="hover:text-slate-900 cursor-pointer">
+              <button type="button" onClick={() => onNavigate('about')} className="hover:text-white transition-colors cursor-pointer">
                 Privacy (DPDP) &amp; RERA Notice
               </button>
             </li>
           </ul>
         </div>
 
-        <div className="space-y-2 text-xs">
-          <div className="font-semibold text-slate-900">Advisory Desks</div>
-          <p className="leading-relaxed">
-            Uttarakhand Desk: Rajpur Road, Dehradun 248009
-            <br />
-            NCR Desk: Golf Course Ext. Road, Gurugram 122102
-          </p>
-        </div>
+        <FooterContactUs />
       </div>
 
-      <div className="border-t border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-          <span>© 2026 Aaroh Estates. All rights reserved.</span>
+      <div className="border-t border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-500">
+          <span>© 2026 Aaranya Realty. All rights reserved.</span>
           <span>Platform verification does not replace independent legal due diligence.</span>
         </div>
       </div>
@@ -2788,10 +2460,8 @@ function normalizeAreaToSqFt(areaValue: number, areaUnit: PublicProperty['areaUn
   }
 }
 
-function formatTransactionLabel(tx: TransactionType): string {
-  if (tx === 'buy') return 'For Sale';
-  if (tx === 'lease') return 'For Lease';
-  return 'For Rent';
+function formatTransactionLabel(_tx: TransactionType): string {
+  return 'For Sale';
 }
 
 function formatAvailabilityLabel(status: PublicProperty['availabilityStatus']): string {
@@ -3290,9 +2960,6 @@ function PropertyCompareModal({
                       >
                         <div className="font-mono text-sm sm:text-base font-semibold text-slate-900 tabular-nums">
                           {formatINR(prop.priceAmount, prop.priceOnRequest)}
-                          {!prop.priceOnRequest && prop.transactionType !== 'buy' && (
-                            <span className="text-xs font-sans font-normal text-slate-500"> / mo</span>
-                          )}
                         </div>
                         {isLowest && (
                           <div className="text-[11px] font-semibold text-[#0F4C3A] mt-1">

@@ -68,7 +68,7 @@ export function EmiAndYieldCalculator({
   compact = false,
   onRequestLoanAssistance,
 }: FinancialCalculatorProps) {
-  const [activeTab, setActiveTab] = useState<'emi' | 'yield'>('emi');
+  const [activeTab, setActiveTab] = useState<'emi' | 'cost'>('emi');
   const [propertyPrice, setPropertyPrice] = useState<number>(initialPrice > 0 ? initialPrice : 25000000);
   const [downPaymentPct, setDownPaymentPct] = useState<number>(20);
   const [interestRate, setInterestRate] = useState<number>(8.7);
@@ -78,14 +78,10 @@ export function EmiAndYieldCalculator({
     resolveJurisdiction(initialMarket, initialCity)
   );
   const [buyerProfile, setBuyerProfile] = useState<'standard' | 'female'>('standard');
-  const [monthlyRent, setMonthlyRent] = useState<number>(() =>
-    Math.max(25000, Math.round(((initialPrice > 0 ? initialPrice : 25000000) * 0.0035) / 5000) * 5000)
-  );
 
   useEffect(() => {
     if (initialPrice && initialPrice > 0) {
       setPropertyPrice(initialPrice);
-      setMonthlyRent(Math.max(25000, Math.round((initialPrice * 0.0035) / 5000) * 5000));
     }
   }, [initialPrice]);
 
@@ -126,32 +122,26 @@ export function EmiAndYieldCalculator({
     };
   }, [propertyPrice, downPaymentPct, interestRate, tenureYears]);
 
-  const yieldMetrics = useMemo(() => {
+  const costMetrics = useMemo(() => {
     const safePrice = Math.max(1000000, propertyPrice || 0);
     const guide = STAMP_DUTY_GUIDES[jurisdiction];
     const stampPct = buyerProfile === 'female' ? guide.femaleRatePct : guide.maleRatePct;
     const stampDutyAmount = Math.round((safePrice * stampPct) / 100);
     const registrationAmount = Math.round((safePrice * guide.registrationPct) / 100);
-    const totalAcquisitionCost = safePrice + stampDutyAmount + registrationAmount;
-
-    const annualRent = Math.max(0, monthlyRent) * 12;
-    const grossYieldPct = safePrice > 0 ? (annualRent / safePrice) * 100 : 0;
-    const netYieldOnAcquisitionPct =
-      totalAcquisitionCost > 0 ? ((annualRent * 0.9) / totalAcquisitionCost) * 100 : 0;
-    const paybackYears = annualRent > 0 ? totalAcquisitionCost / annualRent : 0;
+    const statutoryTotal = stampDutyAmount + registrationAmount;
+    const totalAcquisitionCost = safePrice + statutoryTotal;
+    const femaleRebateSavings = Math.round((safePrice * (guide.maleRatePct - guide.femaleRatePct)) / 100);
 
     return {
       guide,
       stampPct,
       stampDutyAmount,
       registrationAmount,
+      statutoryTotal,
       totalAcquisitionCost,
-      annualRent,
-      grossYieldPct,
-      netYieldOnAcquisitionPct,
-      paybackYears,
+      femaleRebateSavings,
     };
-  }, [propertyPrice, jurisdiction, buyerProfile, monthlyRent]);
+  }, [propertyPrice, jurisdiction, buyerProfile]);
 
   const pricePresets = [
     { label: '₹1.25 Cr', value: 12500000 },
@@ -162,7 +152,7 @@ export function EmiAndYieldCalculator({
 
   return (
     <section
-      aria-label="Home Loan EMI and Investment Yield Calculator"
+      aria-label="Home Loan EMI and Stamp Duty Calculator"
       className="border border-slate-200 rounded-xl bg-white overflow-hidden"
     >
       {/* Header & Mode Switcher */}
@@ -171,10 +161,10 @@ export function EmiAndYieldCalculator({
           <Calculator className="w-4 h-4 text-[#0F4C3A] shrink-0" />
           <div>
             <h2 className="font-display text-lg font-semibold text-slate-900">
-              {compact ? 'EMI & Investment Estimator' : 'Home Loan EMI & Yield Calculator'}
+              {compact ? 'EMI & Acquisition Cost Estimator' : 'Home Loan EMI & Stamp Duty Calculator'}
             </h2>
             <p className="text-xs text-slate-600">
-              Estimate monthly mortgage payments, regional stamp duty, and gross rental yield
+              Estimate monthly mortgage payments, regional stamp duty, and all-in purchase cost
             </p>
           </div>
         </div>
@@ -200,15 +190,15 @@ export function EmiAndYieldCalculator({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'yield'}
-            onClick={() => setActiveTab('yield')}
+            aria-selected={activeTab === 'cost'}
+            onClick={() => setActiveTab('cost')}
             className={`min-h-[38px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              activeTab === 'yield'
+              activeTab === 'cost'
                 ? 'bg-[#0F4C3A] text-white'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Stamp Duty &amp; Yield
+            Stamp Duty &amp; Cost
           </button>
         </div>
       </div>
@@ -385,25 +375,10 @@ export function EmiAndYieldCalculator({
                     </button>
                   </div>
                 </div>
-
-                <div>
-                  <label htmlFor={`calc-rent-${compact ? 'c' : 'f'}`} className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Expected Monthly Rent (INR)
-                  </label>
-                  <input
-                    id={`calc-rent-${compact ? 'c' : 'f'}`}
-                    type="number"
-                    min={0}
-                    step={5000}
-                    value={monthlyRent}
-                    onChange={(e) => setMonthlyRent(Math.max(0, Number(e.target.value)))}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 font-mono text-sm tabular-nums text-slate-900 focus:outline-none focus:border-[#0F4C3A]"
-                  />
-                </div>
               </div>
 
               <p className="text-xs text-slate-500 leading-relaxed">
-                {yieldMetrics.guide.note} Verify exact circle-rate stamp duty with legal counsel before execution.
+                {costMetrics.guide.note} Verify exact circle-rate stamp duty with legal counsel before execution.
               </p>
             </>
           )}
@@ -483,19 +458,19 @@ export function EmiAndYieldCalculator({
                 <div className="bg-white rounded-lg border border-slate-200 p-3">
                   <div className="text-[11px] text-slate-500 flex items-center gap-1">
                     <Percent className="w-3 h-3 text-[#0F4C3A]" />
-                    <span>Gross Rental Yield</span>
+                    <span>Stamp Duty Rate</span>
                   </div>
                   <div className="font-mono text-xl font-semibold text-[#0F4C3A] tabular-nums mt-1">
-                    {yieldMetrics.grossYieldPct.toFixed(2)}%
+                    {costMetrics.stampPct}%
                   </div>
                 </div>
                 <div className="bg-white rounded-lg border border-slate-200 p-3">
                   <div className="text-[11px] text-slate-500 flex items-center gap-1">
                     <IndianRupee className="w-3 h-3 text-[#0F4C3A]" />
-                    <span>Annual Rent</span>
+                    <span>Govt. Charges</span>
                   </div>
                   <div className="font-mono text-lg font-semibold text-slate-900 tabular-nums mt-1">
-                    {formatINR(yieldMetrics.annualRent, false)}
+                    {formatINR(costMetrics.statutoryTotal, false)}
                   </div>
                 </div>
               </div>
@@ -503,37 +478,33 @@ export function EmiAndYieldCalculator({
               <dl className="divide-y divide-slate-200 text-xs">
                 <div className="py-2 flex items-center justify-between gap-2">
                   <dt className="text-slate-600">
-                    Est. Stamp Duty ({yieldMetrics.stampPct}%)
+                    Est. Stamp Duty ({costMetrics.stampPct}%)
                   </dt>
                   <dd className="font-mono font-medium text-slate-900 tabular-nums">
-                    {formatINR(yieldMetrics.stampDutyAmount, false)}
+                    {formatINR(costMetrics.stampDutyAmount, false)}
                   </dd>
                 </div>
                 <div className="py-2 flex items-center justify-between gap-2">
                   <dt className="text-slate-600">
-                    Est. Registration ({yieldMetrics.guide.registrationPct}%)
+                    Est. Registration ({costMetrics.guide.registrationPct}%)
                   </dt>
                   <dd className="font-mono font-medium text-slate-900 tabular-nums">
-                    {formatINR(yieldMetrics.registrationAmount, false)}
+                    {formatINR(costMetrics.registrationAmount, false)}
                   </dd>
                 </div>
                 <div className="py-2 flex items-center justify-between gap-2">
                   <dt className="text-slate-600">All-In Acquisition Cost</dt>
                   <dd className="font-mono font-semibold text-slate-900 tabular-nums">
-                    {formatINR(yieldMetrics.totalAcquisitionCost, false)}
+                    {formatINR(costMetrics.totalAcquisitionCost, false)}
                   </dd>
                 </div>
-                <div className="py-2 flex items-center justify-between gap-2">
-                  <dt className="text-slate-600">Est. Net Yield (after ~10% upkeep)</dt>
-                  <dd className="font-mono font-medium text-[#0F4C3A] tabular-nums">
-                    {yieldMetrics.netYieldOnAcquisitionPct.toFixed(2)}% p.a.
-                  </dd>
-                </div>
-                {yieldMetrics.paybackYears > 0 && (
+                {costMetrics.femaleRebateSavings > 0 && (
                   <div className="py-2 flex items-center justify-between gap-2">
-                    <dt className="text-slate-600">Simple Rent Payback</dt>
-                    <dd className="font-mono font-medium text-slate-900 tabular-nums">
-                      ~{yieldMetrics.paybackYears.toFixed(1)} yrs
+                    <dt className="text-slate-600">
+                      {buyerProfile === 'female' ? 'Female Rebate Applied' : 'Potential Female Owner Rebate'}
+                    </dt>
+                    <dd className="font-mono font-medium text-[#0F4C3A] tabular-nums">
+                      {formatINR(costMetrics.femaleRebateSavings, false)}
                     </dd>
                   </div>
                 )}

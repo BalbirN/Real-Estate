@@ -20,6 +20,7 @@ import {
   verificationStatusLabel,
 } from '../shared/formatters';
 import type { Partner, Property, PropertyCategory, TransactionType } from '../shared/types';
+import { PartnerRegistrationHub } from './PartnerRegistrationForm';
 
 interface PartnerDashboardData {
   partner: Partner;
@@ -58,6 +59,7 @@ export function PartnerPortal({ onOpenAuth }: { onOpenAuth: () => void }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+  const [showRegFormForStaff, setShowRegFormForStaff] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!user || user.role !== 'CHANNEL_PARTNER') {
@@ -81,36 +83,55 @@ export function PartnerPortal({ onOpenAuth }: { onOpenAuth: () => void }) {
   }, [loadData]);
 
   if (!user) {
-    return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-        <h1 className="font-display text-2xl font-semibold text-slate-900">Channel Partner Portal</h1>
-        <p className="text-sm text-slate-600">Sign in with an approved Channel Partner account to submit and manage your listings.</p>
-        <button
-          type="button"
-          onClick={onOpenAuth}
-          className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0F4C3A] text-white text-sm font-medium cursor-pointer"
-        >
-          Sign In
-        </button>
-      </div>
-    );
+    return <PartnerRegistrationHub onOpenAuth={onOpenAuth} />;
   }
 
   if (user.role !== 'CHANNEL_PARTNER') {
+    if (showRegFormForStaff) {
+      return (
+        <div>
+          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-900">
+            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Signed in as internal user <strong>{user.fullName}</strong> ({user.role}) — viewing Partner Registration Form.
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowRegFormForStaff(false)}
+                className="font-semibold underline cursor-pointer"
+              >
+                Back to Scoped Access Info
+              </button>
+            </div>
+          </div>
+          <PartnerRegistrationHub onOpenAuth={onOpenAuth} />
+        </div>
+      );
+    }
+
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
         <ShieldAlert className="w-8 h-8 text-amber-600 mx-auto" />
         <h1 className="font-display text-2xl font-semibold text-slate-900">Scoped Partner Access</h1>
         <p className="text-sm text-slate-600 leading-relaxed">
-          You are currently signed in as <strong>{user.fullName}</strong> ({user.role}). To preview an isolated Channel Partner Portal (Himalayan Horizons or NCR Prime Advisory), use the Account switcher in Audited Support View.
+          You are currently signed in as <strong>{user.fullName}</strong> ({user.role}). To preview an isolated Channel Partner Portal (Himalayan Horizons or NCR Prime Advisory), use the Account switcher in Audited Support View, or open the Partner Registration Form below.
         </p>
-        <button
-          type="button"
-          onClick={onOpenAuth}
-          className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0F4C3A] text-white text-sm font-medium cursor-pointer"
-        >
-          Switch Account / Support View
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0F4C3A] text-white text-sm font-medium cursor-pointer"
+          >
+            Switch Account / Support View
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowRegFormForStaff(true)}
+            className="min-h-[44px] px-5 py-2.5 rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-50 text-sm font-medium cursor-pointer"
+          >
+            View Partner Registration Form
+          </button>
+        </div>
       </div>
     );
   }
@@ -467,7 +488,7 @@ function PartnerAddListingForm({ onCreated }: { onCreated: (propertyCode: string
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<PropertyCategory>('Residential');
   const [subtype, setSubtype] = useState('3 BHK Apartment');
-  const [transactionType, setTransactionType] = useState<TransactionType>('buy');
+  const transactionType: TransactionType = 'buy';
   const [city, setCity] = useState('Dehradun');
   const [locality, setLocality] = useState('');
   const [pincode, setPincode] = useState('248001');
@@ -592,16 +613,10 @@ function PartnerAddListingForm({ onCreated }: { onCreated: (propertyCode: string
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Transaction Type</label>
-          <select
-            value={transactionType}
-            onChange={(e) => setTransactionType(e.target.value as TransactionType)}
-            className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-          >
-            <option value="buy">Buy / Sale</option>
-            <option value="lease">Lease</option>
-            <option value="rent">Rent</option>
-          </select>
+          <label className="block text-xs font-medium text-slate-700 mb-1">Listing Type</label>
+          <div className="w-full min-h-[44px] px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-700">
+            Outright Sale
+          </div>
         </div>
 
         <div>
