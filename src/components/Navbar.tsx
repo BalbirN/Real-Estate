@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  Calendar,
   ChevronDown,
   ChevronRight,
   Menu,
@@ -27,6 +28,7 @@ interface NavbarProps {
   onFilterNavigate: (partial: Partial<SearchFilters>) => void;
   onOpenPortfolioStage: (stage: PortfolioStage) => void;
   onOpenAuth: () => void;
+  onOpenBookMeeting: () => void;
 }
 
 type CategoryId =
@@ -69,6 +71,7 @@ export function Navbar({
   onFilterNavigate,
   onOpenPortfolioStage,
   onOpenAuth,
+  onOpenBookMeeting,
 }: NavbarProps) {
   const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -121,6 +124,11 @@ export function Navbar({
   const closeAndOpenAuth = () => {
     setMenuOpen(false);
     onOpenAuth();
+  };
+
+  const closeAndBookMeeting = () => {
+    setMenuOpen(false);
+    onOpenBookMeeting();
   };
 
   const categories: MenuCategory[] = [
@@ -384,7 +392,7 @@ export function Navbar({
             : 'bg-[#FAF9F6]/95 backdrop-blur-md border-b border-[#E7E4DC]'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-[78px] flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-[78px] flex items-center justify-between gap-3 sm:gap-8">
           {/* Left: Aaranya Realty Brand Emblem */}
           <button
             type="button"
@@ -405,22 +413,37 @@ export function Navbar({
             />
           </button>
 
-          {/* Top Right: Refined Architectural Menu Trigger */}
-          <button
-            type="button"
-            onClick={() => setMenuOpen(true)}
-            aria-label="Open navigation menu"
-            aria-expanded={menuOpen}
-            aria-controls="aaranya-structured-menu"
-            className={`inline-flex items-center gap-2.5 min-h-[44px] md:min-h-[42px] px-4 sm:px-5 py-2 rounded-sm text-xs sm:text-sm font-medium tracking-wide transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C7A977] ${
-              isOverlayHero
-                ? 'border border-white/30 bg-[#141513]/30 backdrop-blur-md text-white hover:bg-white hover:text-[#141513]'
-                : 'border border-[#141513] bg-[#141513] text-[#FAF9F6] hover:bg-[#0F3D2E] hover:border-[#0F3D2E]'
-            }`}
-          >
-            <Menu className="w-4 h-4 shrink-0" />
-            <span>Menu</span>
-          </button>
+          {/* Top Right: Private Meeting CTA & Refined Architectural Menu Trigger */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenBookMeeting}
+              className={`inline-flex items-center gap-2 min-h-[44px] md:min-h-[42px] px-3 sm:px-5 py-2 rounded-sm text-xs sm:text-sm font-medium tracking-wide transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C7A977] ${
+                isOverlayHero
+                  ? 'border border-[#C7A977]/70 bg-[#0F3D2E]/85 backdrop-blur-md text-[#FAF9F6] hover:bg-[#0F3D2E] hover:border-[#C7A977]'
+                  : 'border border-[#0F3D2E] bg-[#0F3D2E] text-[#FAF9F6] hover:bg-[#0A2E22] hover:border-[#0A2E22]'
+              }`}
+            >
+              <Calendar className="w-4 h-4 shrink-0" />
+              <span>Book a Meeting</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={menuOpen}
+              aria-controls="aaranya-structured-menu"
+              className={`inline-flex items-center gap-2 sm:gap-2.5 min-h-[44px] md:min-h-[42px] px-3.5 sm:px-5 py-2 rounded-sm text-xs sm:text-sm font-medium tracking-wide transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C7A977] ${
+                isOverlayHero
+                  ? 'border border-white/30 bg-[#141513]/30 backdrop-blur-md text-white hover:bg-white hover:text-[#141513]'
+                  : 'border border-[#141513] bg-[#141513] text-[#FAF9F6] hover:bg-[#0F3D2E] hover:border-[#0F3D2E]'
+              }`}
+            >
+              <Menu className="w-4 h-4 shrink-0" />
+              <span>Menu</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -459,7 +482,15 @@ export function Navbar({
               />
             </button>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={closeAndBookMeeting}
+                className="hidden sm:inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-sm border border-[#0F3D2E] bg-[#0F3D2E] hover:bg-[#0A2E22] text-xs sm:text-sm font-medium text-[#FAF9F6] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
+                <span>Book a Meeting</span>
+              </button>
               <button
                 type="button"
                 onClick={closeAndOpenAuth}

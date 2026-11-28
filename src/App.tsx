@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
+import { BookMeetingModal } from './components/BookMeetingModal';
 import { CrmWorkspace } from './components/CrmWorkspace';
+import { MetaTags } from './components/MetaTags';
 import { Navbar, type AppSection } from './components/Navbar';
 import { PartnerPortal } from './components/PartnerPortal';
 import type { PortfolioStage } from './components/PortfolioShowcase';
 import { DEFAULT_FILTERS, PublicWebsite, type SearchFilters } from './components/PublicWebsite';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import type { PublicProperty } from './shared/types';
 
 function readInitialRoute(): {
   section: AppSection;
@@ -60,9 +63,18 @@ function AppShell() {
   const initial = readInitialRoute();
   const [section, setSection] = useState<AppSection>(initial.section);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(initial.slug);
+  const [activeProperty, setActiveProperty] = useState<PublicProperty | null>(null);
   const [filters, setFilters] = useState<SearchFilters>(initial.filters);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [bookMeetingOpen, setBookMeetingOpen] = useState(false);
   const [portfolioFocusTab, setPortfolioFocusTab] = useState<PortfolioStage | null>(null);
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
 
   const navigate = useCallback((next: AppSection) => {
     setSection(next);
@@ -144,6 +156,28 @@ function AppShell() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#171916]">
+      <MetaTags
+        section={section}
+        filters={filters}
+        property={section === 'property' ? activeProperty : null}
+        selectedSlug={selectedSlug}
+      />
+      {mapsQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
       <Navbar
         activeSection={section}
         onNavigate={navigate}
@@ -152,6 +186,7 @@ function AppShell() {
         }
         onOpenPortfolioStage={handleOpenPortfolioStage}
         onOpenAuth={() => setAuthModalOpen(true)}
+        onOpenBookMeeting={() => setBookMeetingOpen(true)}
       />
 
       {section === 'crm' ? (
@@ -168,6 +203,7 @@ function AppShell() {
           onNavigate={navigate}
           onSelectProperty={handleSelectProperty}
           onOpenAuth={() => setAuthModalOpen(true)}
+          onActivePropertyChange={setActiveProperty}
         />
       )}
 
@@ -175,6 +211,11 @@ function AppShell() {
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         onSignedIn={handleSignedIn}
+      />
+
+      <BookMeetingModal
+        open={bookMeetingOpen}
+        onClose={() => setBookMeetingOpen(false)}
       />
     </div>
   );

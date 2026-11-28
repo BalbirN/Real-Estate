@@ -31,7 +31,7 @@ export function PropertyCard({
 
   return (
     <article
-      className={`group relative bg-white border rounded-md overflow-hidden flex flex-col transition-all duration-300 ${
+      className={`group relative bg-white border rounded-md overflow-hidden flex flex-col shadow-[0_1px_2px_rgba(20,21,19,0.04)] hover:scale-[1.015] hover:shadow-[0_16px_36px_-12px_rgba(20,21,19,0.16)] transition-[transform,box-shadow,border-color] duration-300 ease-out will-change-transform motion-reduce:transition-none motion-reduce:hover:scale-100 ${
         isCompared
           ? 'border-[#0F3D2E] ring-1 ring-[#0F3D2E]/20'
           : 'border-[#E7E4DC] hover:border-[#C7A977]'

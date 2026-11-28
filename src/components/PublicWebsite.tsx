@@ -30,7 +30,9 @@ import { AboutTestimonialsSection } from './AboutTestimonialsSection';
 import { AdvisoryToolsView } from './AdvisoryToolsView';
 import { AreaHighlightsSection } from './AreaHighlightsSection';
 import { BreadcrumbNav, type BreadcrumbItem } from './BreadcrumbNav';
+import { EliteFeaturesSection } from './EliteFeaturesSection';
 import { EmiAndYieldCalculator } from './FinancialCalculators';
+import { FloatingWhatsAppButton } from './FloatingWhatsAppButton';
 import { FooterContactUs } from './FooterContactUs';
 import { FooterMessageSection } from './FooterMessageSection';
 import {
@@ -41,10 +43,13 @@ import {
 import type { AppSection } from './Navbar';
 import { PartnerRegistrationHub } from './PartnerRegistrationForm';
 import { PortfolioShowcase, type PortfolioStage } from './PortfolioShowcase';
+import { SmartSearchBar } from './SmartSearchBar';
 import { PropertyCard } from './PropertyCard';
+import { PropertyLocationMap } from './PropertyLocationMap';
 import { PropertyQuickViewModal, type QuickViewMediaTab } from './PropertyQuickViewModal';
 import { PropertySearchMap } from './PropertySearchMap';
 import { ScenicGalleryShowcase } from './ScenicGalleryShowcase';
+import { ScrollReveal } from './ScrollReveal';
 
 const HERO_IMG = '/src/assets/images/hero_dehradun_villa_1795760707404.jpg';
 const IMG_HILL_VILLA = '/src/assets/images/hill_luxury_villa_1795839421624.jpg';
@@ -104,6 +109,7 @@ interface PublicWebsiteProps {
   onNavigate: (section: AppSection) => void;
   onSelectProperty: (slug: string) => void;
   onOpenAuth: () => void;
+  onActivePropertyChange?: (property: PublicProperty | null) => void;
 }
 
 export function PublicWebsite({
@@ -115,8 +121,10 @@ export function PublicWebsite({
   onNavigate,
   onSelectProperty,
   onOpenAuth,
+  onActivePropertyChange,
 }: PublicWebsiteProps) {
   const [properties, setProperties] = useState<PublicProperty[]>([]);
+  const [catalogProperties, setCatalogProperties] = useState<PublicProperty[]>([]);
   const [loadingProps, setLoadingProps] = useState(true);
   const [propError, setPropError] = useState<string | null>(null);
 
@@ -198,6 +206,21 @@ export function PublicWebsite({
     setCompareNotice(null);
   };
 
+  // Load unfiltered published catalog once so smart search suggestions always see every project & location
+  useEffect(() => {
+    let active = true;
+    apiRequest<PublicProperty[]>('/public/properties')
+      .then((data) => {
+        if (active) setCatalogProperties(data);
+      })
+      .catch(() => {
+        // Fallback to filtered properties array if catalog fetch fails
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Load published public properties whenever filters change
   useEffect(() => {
     let active = true;
@@ -255,6 +278,10 @@ export function PublicWebsite({
       active = false;
     };
   }, [section, selectedSlug]);
+
+  useEffect(() => {
+    onActivePropertyChange?.(section === 'property' ? detailProperty : null);
+  }, [section, detailProperty, onActivePropertyChange]);
 
   const breadcrumbTrail = useMemo<{ items: BreadcrumbItem[]; trailingMeta?: string }>(() => {
     if (section === 'home') return { items: [] };
@@ -363,6 +390,7 @@ export function PublicWebsite({
         {section === 'home' && (
           <HomeView
             properties={properties}
+            catalogProperties={catalogProperties.length > 0 ? catalogProperties : properties}
             loading={loadingProps}
             portfolioFocusTab={portfolioFocusTab}
             onSearch={(partial) => onUpdateFilters({ ...DEFAULT_FILTERS, ...partial }, true)}
@@ -379,6 +407,7 @@ export function PublicWebsite({
         {section === 'search' && (
           <SearchView
             properties={properties}
+            catalogProperties={catalogProperties.length > 0 ? catalogProperties : properties}
             loading={loadingProps}
             error={propError}
             filters={filters}
@@ -433,6 +462,13 @@ export function PublicWebsite({
       <FooterMessageSection />
 
       <Footer onNavigate={onNavigate} onOpenAuth={onOpenAuth} />
+
+      <FloatingWhatsAppButton
+        activeProperty={section === 'property' ? detailProperty : null}
+        marketFilter={section === 'search' ? filters.market : undefined}
+        cityFilter={section === 'search' ? filters.city : undefined}
+        hasCompareBar={compareList.length > 0 && !compareModalOpen}
+      />
 
       {/* Compact Sticky Comparison Dock */}
       {compareList.length > 0 && !compareModalOpen && (
@@ -530,6 +566,7 @@ function getEnrichedHomeImage(prop: PublicProperty): string | undefined {
 
 function HomeView({
   properties,
+  catalogProperties,
   loading,
   portfolioFocusTab,
   onSearch,
@@ -542,6 +579,7 @@ function HomeView({
   onToggleSave,
 }: {
   properties: PublicProperty[];
+  catalogProperties: PublicProperty[];
   loading: boolean;
   portfolioFocusTab?: PortfolioStage | null;
   onSearch: (partial: Partial<SearchFilters>) => void;
@@ -553,6 +591,7 @@ function HomeView({
   savedIds: Set<string>;
   onToggleSave: (propertyId: string) => void;
 }) {
+  const [homeQuery, setHomeQuery] = useState('');
   const [activeCollectionTab, setActiveCollectionTab] = useState<
     'all' | 'villas' | 'homes' | 'land' | 'ncr'
   >('all');
@@ -621,12 +660,32 @@ function HomeView({
         </div>
       </section>
 
-      {/* Whisper-Quiet Architectural Philosophy Band */}
+      {/* Whisper-Quiet Architectural Philosophy Band & Smart Property Search */}
       <section className="border-b border-[#E7E4DC] bg-white">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 text-center">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 text-center space-y-8">
           <p className="font-display italic text-2xl sm:text-3xl lg:text-4xl font-normal text-[#171916] headline-balance leading-snug">
             Architecture shaped by mountain contours, enduring stone, and rare land value.
           </p>
+
+          <div className="max-w-2xl mx-auto">
+            <SmartSearchBar
+              inputId="home-smart-search"
+              value={homeQuery}
+              onChange={setHomeQuery}
+              properties={catalogProperties}
+              placeholder="Search projects, estates, or locations (e.g. Mussoorie, Rajpur Road, Villa)…"
+              submitLabel="Explore"
+              onSubmitQuery={(q) => onSearch({ q })}
+              onSelectLocation={(sel) =>
+                onSearch({
+                  market: sel.market || 'all',
+                  city: sel.city || 'all',
+                  q: sel.query || '',
+                })
+              }
+              onSelectProperty={onSelectProperty}
+            />
+          </div>
         </div>
       </section>
 
@@ -705,105 +764,107 @@ function HomeView({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {showcasedProperties.map((prop) => {
+              {showcasedProperties.map((prop, idx) => {
                 const imgUrl = getEnrichedHomeImage(prop);
                 const isCompared = compareIds.has(prop.id);
                 const isSaved = savedIds.has(prop.id);
                 return (
-                  <article key={prop.id} className="group flex flex-col">
-                    <div className="relative aspect-[4/3] rounded-md overflow-hidden bg-[#F4F1EA]">
+                  <ScrollReveal key={`${activeCollectionTab}-${prop.id}`} staggerIndex={idx}>
+                    <article className="group flex flex-col rounded-md overflow-hidden bg-white border border-[#ECE8DF] hover:border-[#C7A977] shadow-[0_1px_2px_rgba(20,21,19,0.04)] hover:scale-[1.015] hover:shadow-[0_16px_36px_-12px_rgba(20,21,19,0.16)] transition-[transform,box-shadow,border-color] duration-300 ease-out will-change-transform motion-reduce:transition-none motion-reduce:hover:scale-100">
+                      <div className="relative aspect-[4/3] overflow-hidden bg-[#F4F1EA]">
+                        <button
+                          type="button"
+                          onClick={() => onSelectProperty(prop.slug)}
+                          aria-label={`Inspect ${prop.title}`}
+                          className="block w-full h-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F3D2E]"
+                        >
+                          {imgUrl && !failedImages[imgUrl] ? (
+                            <img
+                              src={imgUrl}
+                              alt={prop.title}
+                              referrerPolicy="no-referrer"
+                              loading="lazy"
+                              onError={() =>
+                                setFailedImages((prev) => ({
+                                  ...prev,
+                                  [imgUrl]: true,
+                                }))
+                              }
+                              className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#141513] to-[#0F3D2E] text-white/70">
+                              <Building2 className="w-10 h-10" />
+                            </div>
+                          )}
+                        </button>
+
+                        {/* Quiet Floating Quick Actions */}
+                        <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onToggleCompare(prop)}
+                            disabled={compareFull && !isCompared}
+                            aria-label={isCompared ? 'Remove from comparison' : 'Compare property'}
+                            aria-pressed={isCompared}
+                            className={`w-10 h-10 rounded-sm backdrop-blur-md flex items-center justify-center transition-colors border ${
+                              isCompared
+                                ? 'bg-[#0F3D2E] border-[#0F3D2E] text-white cursor-pointer'
+                                : compareFull
+                                  ? 'bg-[#141513]/30 border-white/10 text-white/40 cursor-not-allowed'
+                                  : 'bg-[#141513]/50 border-white/15 hover:bg-[#141513]/85 text-white cursor-pointer'
+                            }`}
+                          >
+                            {isCompared ? (
+                              <Check className="w-4 h-4" />
+                            ) : (
+                              <Scale className="w-4 h-4" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onToggleSave(prop.id)}
+                            aria-label={isSaved ? 'Remove from saved' : 'Save property'}
+                            aria-pressed={isSaved}
+                            className={`w-10 h-10 rounded-sm backdrop-blur-md flex items-center justify-center transition-colors border cursor-pointer ${
+                              isSaved
+                                ? 'bg-[#0F3D2E] border-[#0F3D2E] text-white'
+                                : 'bg-[#141513]/50 border-white/15 hover:bg-[#141513]/85 text-white'
+                            }`}
+                          >
+                            <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Refined Editorial Typography Below Photo */}
                       <button
                         type="button"
                         onClick={() => onSelectProperty(prop.slug)}
-                        aria-label={`Inspect ${prop.title}`}
-                        className="block w-full h-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F3D2E]"
+                        className="px-5 py-4 text-left space-y-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F3D2E]"
                       >
-                        {imgUrl && !failedImages[imgUrl] ? (
-                          <img
-                            src={imgUrl}
-                            alt={prop.title}
-                            referrerPolicy="no-referrer"
-                            loading="lazy"
-                            onError={() =>
-                              setFailedImages((prev) => ({
-                                ...prev,
-                                [imgUrl]: true,
-                              }))
-                            }
-                            className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#141513] to-[#0F3D2E] text-white/70">
-                            <Building2 className="w-10 h-10" />
-                          </div>
-                        )}
+                        <div className="text-xs text-[#9A7B4F]">
+                          <span>{prop.city}</span>
+                          <span aria-hidden="true"> · </span>
+                          <span className="text-[#64615A]">{prop.category}</span>
+                        </div>
+                        <h3 className="font-display text-2xl font-medium text-[#171916] group-hover:text-[#0F3D2E] transition-colors line-clamp-1">
+                          {prop.title}
+                        </h3>
+                        <div className="flex items-center gap-2 pt-1 text-sm">
+                          <span className="font-mono font-medium text-[#171916] tabular-nums">
+                            {formatINR(prop.priceAmount, prop.priceOnRequest)}
+                          </span>
+                          <span aria-hidden="true" className="text-[#D4CFC4]">
+                            ·
+                          </span>
+                          <span className="font-mono text-xs text-[#64615A] tabular-nums">
+                            {prop.areaValue.toLocaleString('en-IN')} {prop.areaUnit}
+                          </span>
+                        </div>
                       </button>
-
-                      {/* Quiet Floating Quick Actions */}
-                      <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onToggleCompare(prop)}
-                          disabled={compareFull && !isCompared}
-                          aria-label={isCompared ? 'Remove from comparison' : 'Compare property'}
-                          aria-pressed={isCompared}
-                          className={`w-10 h-10 rounded-sm backdrop-blur-md flex items-center justify-center transition-colors border ${
-                            isCompared
-                              ? 'bg-[#0F3D2E] border-[#0F3D2E] text-white cursor-pointer'
-                              : compareFull
-                                ? 'bg-[#141513]/30 border-white/10 text-white/40 cursor-not-allowed'
-                                : 'bg-[#141513]/50 border-white/15 hover:bg-[#141513]/85 text-white cursor-pointer'
-                          }`}
-                        >
-                          {isCompared ? (
-                            <Check className="w-4 h-4" />
-                          ) : (
-                            <Scale className="w-4 h-4" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onToggleSave(prop.id)}
-                          aria-label={isSaved ? 'Remove from saved' : 'Save property'}
-                          aria-pressed={isSaved}
-                          className={`w-10 h-10 rounded-sm backdrop-blur-md flex items-center justify-center transition-colors border cursor-pointer ${
-                            isSaved
-                              ? 'bg-[#0F3D2E] border-[#0F3D2E] text-white'
-                              : 'bg-[#141513]/50 border-white/15 hover:bg-[#141513]/85 text-white'
-                          }`}
-                        >
-                          <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Refined Editorial Typography Below Photo */}
-                    <button
-                      type="button"
-                      onClick={() => onSelectProperty(prop.slug)}
-                      className="pt-4 pb-4 border-b border-[#ECE8DF] text-left space-y-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F3D2E]"
-                    >
-                      <div className="text-xs text-[#9A7B4F]">
-                        <span>{prop.city}</span>
-                        <span aria-hidden="true"> · </span>
-                        <span className="text-[#64615A]">{prop.category}</span>
-                      </div>
-                      <h3 className="font-display text-2xl font-medium text-[#171916] group-hover:text-[#0F3D2E] transition-colors line-clamp-1">
-                        {prop.title}
-                      </h3>
-                      <div className="flex items-center gap-2 pt-1 text-sm">
-                        <span className="font-mono font-medium text-[#171916] tabular-nums">
-                          {formatINR(prop.priceAmount, prop.priceOnRequest)}
-                        </span>
-                        <span aria-hidden="true" className="text-[#D4CFC4]">
-                          ·
-                        </span>
-                        <span className="font-mono text-xs text-[#64615A] tabular-nums">
-                          {prop.areaValue.toLocaleString('en-IN')} {prop.areaUnit}
-                        </span>
-                      </div>
-                    </button>
-                  </article>
+                    </article>
+                  </ScrollReveal>
                 );
               })}
             </div>
@@ -890,6 +951,7 @@ function HomeView({
 /* ==================== SEARCH & DISCOVERY VIEW ==================== */
 function SearchView({
   properties,
+  catalogProperties,
   loading,
   error,
   filters,
@@ -904,6 +966,7 @@ function SearchView({
   onToggleSave,
 }: {
   properties: PublicProperty[];
+  catalogProperties: PublicProperty[];
   loading: boolean;
   error: string | null;
   filters: SearchFilters;
@@ -948,19 +1011,6 @@ function SearchView({
 
   const filterForm = (
     <div className="space-y-5">
-      <div>
-        <label htmlFor="f-q" className="block text-xs font-medium text-slate-600 mb-1.5">
-          Keyword, Locality or Property Code
-        </label>
-        <input
-          id="f-q"
-          type="text"
-          value={filters.q}
-          onChange={(e) => onUpdateFilters({ ...filters, q: e.target.value })}
-          placeholder="Search locality, title, AE-UK..."
-          className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-[#0F4C3A]"
-        />
-      </div>
 
       <div>
         <label htmlFor="f-market" className="block text-xs font-medium text-slate-600 mb-1.5">
@@ -1163,6 +1213,28 @@ function SearchView({
             <option value="price_desc">Price: High to Low</option>
           </select>
         </div>
+      </div>
+
+      {/* Main Smart Search Bar with Live Project & Location Suggestions */}
+      <div className="mt-6">
+        <SmartSearchBar
+          inputId="main-search-bar"
+          value={filters.q}
+          onChange={(nextQ) => onUpdateFilters({ ...filters, q: nextQ })}
+          properties={catalogProperties}
+          placeholder="Search project names, localities, cities, or codes (e.g. Rajpur Road, Dehradun, AE-UK)…"
+          submitLabel="Search"
+          onSubmitQuery={(nextQ) => onUpdateFilters({ ...filters, q: nextQ })}
+          onSelectLocation={(sel) =>
+            onUpdateFilters({
+              ...filters,
+              market: sel.market || filters.market,
+              city: sel.city || 'all',
+              q: sel.query ?? '',
+            })
+          }
+          onSelectProperty={onSelectProperty}
+        />
       </div>
 
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -1625,70 +1697,17 @@ function PropertyDetailView({
             </dl>
           </section>
 
-          {/* Description & Amenities */}
-          <section className="border-t border-slate-200 pt-6 space-y-5">
-            <div>
-              <h2 className="font-display text-xl font-semibold text-slate-900 mb-3">Overview</h2>
-              <p className="text-sm sm:text-base text-slate-700 leading-relaxed">{property.description}</p>
-            </div>
-
-            {property.amenities.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900 mb-2">Key Features &amp; Infrastructure</h3>
-                <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-700">
-                  {property.amenities.map((am) => (
-                    <span key={am} className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#0F4C3A] shrink-0" />
-                      <span>{am}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+          {/* Description */}
+          <section className="border-t border-[#E7E4DC] pt-6">
+            <h2 className="font-display text-2xl font-medium text-[#171916] mb-3">Overview</h2>
+            <p className="text-sm sm:text-base text-[#3E3C37] leading-relaxed">{property.description}</p>
           </section>
 
-          {/* Location Precision Map Panel (PRD 7.1 & 8.3) */}
-          <section className="border-t border-slate-200 pt-6 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-xl font-semibold text-slate-900">Location Context</h2>
-              <span className="text-xs font-mono text-slate-600 tabular-nums">
-                {property.publicLocationPrecision === 'approximate' ? 'Approximate Zone' : 'Verified Pin'} ·{' '}
-                {property.latitude.toFixed(2)}°N, {property.longitude.toFixed(2)}°E
-              </span>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 flex flex-col sm:flex-row items-start sm:items-center gap-5">
-              <svg
-                viewBox="0 0 220 120"
-                className="w-full sm:w-56 h-32 rounded-lg border border-slate-200 bg-white shrink-0"
-                role="img"
-                aria-label={`Location zone map for ${property.locality}, ${property.city}`}
-              >
-                <path d="M0 30 H220 M0 70 H220 M60 0 V120 M150 0 V120" stroke="#E2E8F0" strokeWidth="1" />
-                <path d="M15 95 Q85 65 135 55 T205 22" fill="none" stroke="#CBD5E1" strokeWidth="3" />
-                {property.publicLocationPrecision === 'approximate' ? (
-                  <>
-                    <circle cx="115" cy="58" r="28" fill="#0F4C3A" fillOpacity="0.12" stroke="#0F4C3A" strokeDasharray="4 3" />
-                    <circle cx="115" cy="58" r="4" fill="#0F4C3A" />
-                  </>
-                ) : (
-                  <>
-                    <circle cx="115" cy="58" r="8" fill="#0F4C3A" fillOpacity="0.2" />
-                    <circle cx="115" cy="58" r="4.5" fill="#0F4C3A" />
-                  </>
-                )}
-              </svg>
-              <div className="space-y-1.5 text-sm">
-                <div className="font-semibold text-slate-900">
-                  {property.locality}, {property.city}, {property.state}
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  {property.publicLocationPrecision === 'approximate'
-                    ? 'Exact street address and parcel boundaries are role-restricted to protect owner privacy and are shared after verified buyer enquiry.'
-                    : `Address verified: ${property.publicAddressLabel}`}
-                </p>
-              </div>
-            </div>
-          </section>
+          {/* Elite Features Icon-Grid */}
+          <EliteFeaturesSection property={property} />
+
+          {/* Interactive Google Map Location Context Panel */}
+          <PropertyLocationMap property={property} />
 
           {/* Embedded Home Loan EMI & Investment Yield Calculator for Sale Listings */}
           {!property.priceOnRequest && property.transactionType === 'buy' && property.priceAmount > 0 && (
@@ -1971,53 +1990,6 @@ function PropertyDetailView({
           )}
         </aside>
       </div>
-
-      {/* Floating Inquire on WhatsApp Action Button */}
-      {(() => {
-        const configuredPhone = (
-          import.meta.env.VITE_WHATSAPP_ADVISORY_NUMBER as string | undefined
-        )?.replace(/\D/g, '');
-        const whatsappPhone =
-          configuredPhone && configuredPhone.length >= 10
-            ? configuredPhone
-            : property.market === 'Uttarakhand'
-              ? '919837044551'
-              : '919810011223';
-
-        const whatsappTemplate = isUnavailable
-          ? `Hello Aaranya Realty Advisory Desk, I am enquiring about "${property.title}" (Code: ${property.propertyCode}, ID: ${property.id}) in ${property.locality}, ${property.city}. Could you please share its current availability or similar verified options?`
-          : `Hello Aaranya Realty Advisory Desk, I would like to inquire about "${property.title}" (Code: ${property.propertyCode}, ID: ${property.id}) in ${property.locality}, ${property.city}. Could you please share the verified details and available slots for a site visit?`;
-
-        const whatsappHref = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(whatsappTemplate)}`;
-
-        return (
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Inquire on WhatsApp about ${property.title} (${property.propertyCode})`}
-            title={`WhatsApp enquiry pre-filled for ${property.title} (${property.propertyCode})`}
-            className={`fixed right-4 sm:right-6 z-40 inline-flex items-center gap-2.5 min-h-[48px] px-4 sm:px-5 py-2.5 rounded-full bg-[#128C7E] hover:bg-[#0E7468] text-white text-sm font-medium shadow-lg border border-white/15 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128C7E] whitespace-nowrap ${
-              hasCompareBar ? 'bottom-20' : 'bottom-5 sm:bottom-6'
-            }`}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="w-5 h-5 shrink-0"
-              aria-hidden="true"
-            >
-              <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
-              <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
-            </svg>
-            <span>Inquire on WhatsApp</span>
-          </a>
-        );
-      })()}
     </div>
   );
 }
